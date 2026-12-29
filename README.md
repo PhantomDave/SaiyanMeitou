@@ -27,7 +27,20 @@ dotnet build
 
 `test.sh` also needs Saiyan Race Game Starts. [PLAN.md](PLAN.md) explains how the mod works, step by step.
 
-To release, push a tag that matches `version` in `mod/meitou.json`, for example `v0.1.0`.
+### Release an update
+
+1. Raise `version` in `mod/meitou.json`, commit and push.
+2. Push a tag that matches it, for example `v0.1.1` for `0.1.1`. The CI attaches `SaiyanMeitou.zip` to the release.
+3. For the Steam Workshop, copy the files from the zip into the `contentfolder` of your `workshop.vdf`, update `changenote` and run `steamcmd +login <account> +workshop_build_item <path to workshop.vdf> +quit`. Check `visibility` first, because every upload applies it: `0` is public, `2` is private.
+
+## Next steps
+
+Ideas for future versions, in no particular order:
+
+- **Golden hair** during the transformation. MeitouClient has no ready-made function for it, so it needs a trial first.
+- **Sounds** when the transformation starts and ends.
+- **Unlocking by kills**: a Saiyan earns the transformation by fighting, and the count is kept in your saves.
+- **Different forms** for pure and hybrid Saiyans.
 
 ## AI disclosure
 
