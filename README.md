@@ -29,6 +29,10 @@ dotnet build
 
 To release, push a tag that matches `version` in `mod/meitou.json`, for example `v0.1.0`.
 
+## AI disclosure
+
+The documentation and preview image were made with AI. The code was written by me with AI assistance.
+
 ## License
 
 [GPL-3.0](LICENSE)
