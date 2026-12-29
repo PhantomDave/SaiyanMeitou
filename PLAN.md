@@ -86,6 +86,7 @@ The first two rows are the minimum: about 20 and 24 transformations, each follow
 | `SaiyanMod.cs`        | `IMod`: registers effects, system, key and aura                    |
 | `TransformCommand.cs` | the command the key queues (stage 2)                               |
 | `SaiyanSystem.cs`     | recognises Saiyans, validates, transforms, exhausts (stages 1-3)   |
+| `SaiyanStats.cs`      | the "Saiyan" rows of the stats window (stages 7 and 8)             |
 | `mod/`                | `meitou.json` and the `.mod` with no records                       |
 | `SaiyanRace.cs`       | the values that differ between pure and hybrid (stage 10)          |
 | `mod/*.wav`           | the two sounds (stage 11)                                          |
@@ -621,14 +622,14 @@ void ChangeForm(World world, CharacterId id, int form, int next)
   - down from the first form: base and "Exhausted"; then going up does nothing for 180 seconds;
   - a form that runs out: base and "Exhausted", also from the second form;
   - save and load in the second form: same form, same time left, then "Exhausted".
-- [ ] In game:
+- [x] In game:
   - `Shift+U` goes down one form and never goes up by mistake;
   - the glow is stronger in the second form, and not too bright at night.
 - [x] Commit.
 
 ## Stage 7: unlock by kills
 
-**Result:** a Saiyan can transform only after 10 kills. Before that, `U` only says how many are missing.
+**Result:** a Saiyan can transform only after 10 kills. Before that, `U` only says how many are missing. The stats window shows what is locked and what is not.
 
 **What counts as a kill:** the killing blow, from a melee weapon, a bolt or an execution. In Kenshi most enemies are knocked out and then bleed to death, and Meitou names no killer for those. So 10 kills take longer than 10 fights won: keep this in mind when you tune the number.
 
@@ -708,13 +709,75 @@ bool MayRise(World world, CharacterId id, int next)
 if (command.Step > 0 && !MayRise(world, command.Who, next)) continue;
 ```
 
-### 7.4 Check
+### 7.4 Show it in the stats window
+
+`c.AddSkill` adds a row to the game's own stats window, where the skills are. The rows go under a heading of their own, "Saiyan", at the foot of the first skill column. A click on a row shows its description.
+
+A skill is one number for each character. The window shows the whole part as the level and the decimals as the progress bar. So one row can say both what is unlocked and how far the next step is: 0.4 is "locked, 4 kills of 10", 1 is "unlocked".
+
+- [ ] Create `SaiyanStats.cs`.
+
+```csharp
+using Meitou.Simulation.Bodies; // ModSkill, SkillColumn
+
+namespace SaiyanMeitou;
+
+static class SaiyanStats
+{
+    static ModSkill Row(string id, string label, string description, params string[] steps) =>
+        new("saiyan.meitou." + id, label, SkillColumn.Weapons) { Group = "Saiyan", Start = 0, Description = description, Training = steps };
+
+    const string Stages = "0: locked. 1: unlocked. The bar is the way to the next number.";
+
+    public static readonly ModSkill
+        Kills = Row("kills", "Kills", "Killing blows with a weapon, a bolt or an execution."),
+        SuperSaiyan = Row("ssj", "Super Saiyan", Stages, "1: 10 kills");
+
+    public static readonly ModSkill[] All = [Kills, SuperSaiyan];
+}
+```
+
+- **`Start = 0`** is what a character shows before you set anything. Without it the value is 1, so everyone would look unlocked.
+- **`Training`** is a list of lines in the description. Here it holds the requirements.
+- **Do not change the ids** after a release: Meitou saves the numbers under them.
+
+- [ ] In `Initialize`, before `AddSystem`, register the rows.
+
+```csharp
+foreach (var row in SaiyanStats.All) c.AddSkill(row);
+```
+
+- [ ] In `SaiyanSystem`, add `ShowStats` and call it once a second in `SlowWorld`, after the loop over `_killers` and before the early return.
+
+```csharp
+void ShowStats(World world)
+{
+    for (int i = 0; i < world.Characters.HighWater; i++)
+    {
+        if (world.Characters.Cold(i) is not { Stats: { } stats } who || !IsSaiyan(who)) continue;
+
+        int kills = Get(world, world.Characters.IdOf(i), Kills);
+        SaiyanStats.Kills.Set(stats, kills);
+        SaiyanStats.SuperSaiyan.Set(stats, Math.Min(1, (float)kills / KillsToUnlock));
+    }
+}
+
+// in SlowWorld
+if (world.Tick % 30 == 0) ShowStats(world);
+```
+
+**The rows are only a copy.** The numbers you save with `Set` stay the truth, and `MayRise` never reads a row. So a wrong row can never unlock anything, and after a load the rows are right within a second.
+
+**Everyone has the rows.** Meitou cannot hide a skill for one character, so Mu shows "Saiyan" too, always at 0.
+
+### 7.5 Check
 
 - [ ] In game, with `KillsToUnlock` at 2:
   - `U` at once: the line with "0 of 2", no transformation;
   - a kill by Mu does not raise the Saiyans' count, and the two Saiyans count separately;
   - at the second kill the line shows and `U` works;
   - save and load in between: the count stays;
+  - in the stats window, under "Saiyan": at the first kill "Super Saiyan" is 0 with half a bar, at the second it is 1; Mu stays at 0;
   - the console's `kill` command does not count, because it names no killer.
 - [ ] Put it back to 10, then commit.
 
@@ -862,7 +925,47 @@ static void SayProgress(World world, CharacterId id, int form)
 
 `form` is the form they are leaving. The line shows, for example: "Level 3. Super Saiyan: 42 of 120 minutes, 31 of 120 kills." It takes the place of the level line of 8.2, which is why it repeats the level.
 
-### 8.8 Check
+### 8.8 Complete the stats window
+
+- [ ] In `SaiyanStats`, change the text of the stages and add two rows. `Kills` stays as it is.
+
+```csharp
+const string Stages = "0: locked. 1: unlocked. 2: permanent. The bar is the way to the next number.";
+
+    Level = Row("level", "Saiyan level", "Every level makes a transformation last longer.",
+        "10 kills or completed transformations for each level"),
+    SuperSaiyan = Row("ssj", "Super Saiyan", Stages, "1: 10 kills", "2: 120 kills and 2 hours in this form"),
+    SuperSaiyan2 = Row("ssj2", "Super Saiyan 2", Stages, "1: level 5", "2: 300 kills and 4 hours in this form");
+
+public static readonly ModSkill[] All = [Kills, Level, SuperSaiyan, SuperSaiyan2];
+```
+
+- [ ] In `ShowStats`, replace the lines after the check.
+
+```csharp
+CharacterId id = world.Characters.IdOf(i);
+int kills = Get(world, id, Kills), level = LevelOf(world, id);
+SaiyanStats.Kills.Set(stats, kills);
+SaiyanStats.Level.Set(stats, (kills + Get(world, id, Mastery)) / 10f);
+SaiyanStats.SuperSaiyan.Set(stats, kills < KillsToUnlock ? (float)kills / KillsToUnlock : 1 + TowardPermanent(world, id, 1));
+SaiyanStats.SuperSaiyan2.Set(stats, level < LevelForSecondForm ? (float)level / LevelForSecondForm : 1 + TowardPermanent(world, id, 2));
+```
+
+```csharp
+// 0 to 1: the requirement that is further behind decides
+static float TowardPermanent(World world, CharacterId id, int form)
+{
+    var goal = Goals[form - 1];
+    float time = (float)Get(world, id, goal.TimeKey) / goal.Seconds, kills = (float)Get(world, id, Kills) / goal.Kills;
+    return Math.Min(1, Math.Min(time, kills));
+}
+```
+
+For example, with 40 kills, 10 transformations and one hour in the first form: "Saiyan level" 5, "Super Saiyan" 1 with a third of the bar (40 of 120 kills, although the time is at half), "Super Saiyan 2" 1 with an empty bar.
+
+A row at 2 means that the next transformation is permanent, as in 8.5.
+
+### 8.9 Check
 
 - [ ] In game, with temporary numbers: divide by 1 in `LevelOf`, `KillsToUnlock` at 1, and goals of 60 seconds with 6 kills and 60 seconds with 8 kills:
   - one kill, then `U`: the form lasts 150 seconds; `U` again: "level 1 of 5";
@@ -872,6 +975,7 @@ static void SayProgress(World world, CharacterId id, int form)
   - with both requirements: Super Saiyan has no timer; it survives a save and a load; `Shift+U` ends it, with "Exhausted";
   - from permanent Super Saiyan, let the second form run out: base and "Exhausted";
   - from permanent Super Saiyan, `U`, then `Shift+U` near the end: Super Saiyan has a short timer, and `U` does not give a full second form;
+  - in the stats window the two forms go from 0 to 1 to 2 at the same moments;
   - save and load halfway to a goal: minutes and kills stay.
 - [ ] Play a while with a permanent form and watch the food: if hunger is not a real price, raise the two multipliers of 6.1.
 - [ ] Put all the numbers back, then commit.
@@ -1010,11 +1114,13 @@ SaiyanRace? RaceOf(CharacterCold? who) =>
     who is { IsPlayer: true, Race: { } race } ? races.GetValueOrDefault(race.StringId) : null;
 ```
 
-Where you wrote `if (!IsSaiyan(who)) continue;`, write `if (RaceOf(who) is not { } race) continue;`, then use `race.KillsToUnlock` and `race.ZenkaiXp`. The race check in `Inputs` becomes the same line, and `MayRise` gets `race` as a parameter.
+Where you wrote `if (!IsSaiyan(who)) continue;`, write `if (RaceOf(who) is not { } race) continue;`, then use `race.KillsToUnlock` and `race.ZenkaiXp`. The race check in `Inputs` becomes the same line, and `MayRise` gets `race` as a parameter. In `ShowStats` too, `KillsToUnlock` becomes `race.KillsToUnlock`.
+
+- [ ] In `SaiyanStats`, the first requirement of "Super Saiyan" becomes `"1: 10 kills, 5 for a hybrid"`: the text is the same for every character.
 
 ### 10.4 Check
 
-- [ ] In game, `U` on both Saiyans of `test-save`: one says "0 of 10", the other "0 of 5".
+- [ ] In game, `U` on both Saiyans of `test-save`: one says "0 of 10", the other "0 of 5". After one kill each, the hybrid's bar in the stats window is twice as long.
 - [ ] Commit.
 
 ## Stage 11: sounds
