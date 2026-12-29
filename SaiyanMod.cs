@@ -16,10 +16,9 @@ public sealed class SaiyanMod : IMod
     public void Initialize(ModContext c)
     {
         c.Log("Initialized");
-        var ids = c.Data.OfType(FcsRecordType.Race)
-                        .Where(r => r.BaseName.Contains("Saiyan"))
-                        .Select(r => r.StringId)
-                        .ToHashSet();
+        var races = c.Data.OfType(FcsRecordType.Race)
+                          .Where(r => r.BaseName.Contains("Saiyan"))
+                          .ToDictionary(r => r.StringId, r => r.StringId == "1535101-Saiyan Race.mod" ? SaiyanRace.Hybrid : SaiyanRace.Pure);
 
         StatusEffect Form(string id, string name, float bonus, float hunger) => c.AddStatusEffect(new StatusEffect(id, name)
         {
@@ -69,6 +68,6 @@ public sealed class SaiyanMod : IMod
 
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
-        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(ids, forms, tired, c.Log), SystemAnchor.End);
+        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
     }
 }

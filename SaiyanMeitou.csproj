@@ -20,7 +20,7 @@
   <!-- dist/SaiyanMeitou is the folder ready to copy into mods/. -->
   <Target Name="PackMod" AfterTargets="Build">
     <ItemGroup>
-      <ModFile Include="$(TargetPath);mod/SaiyanMeitou.mod;mod/meitou.json" />
+      <ModFile Include="$(TargetPath);mod/SaiyanMeitou.mod;mod/meitou.json;mod/*.wav" />
     </ItemGroup>
     <Copy SourceFiles="@(ModFile)" DestinationFolder="dist/SaiyanMeitou" />
     <Copy SourceFiles="@(ModFile)" DestinationFolder="$(KenshiMods)/SaiyanMeitou" Condition="Exists('$(KenshiMods)')" />

@@ -57,7 +57,7 @@ Why these rules hold together:
 - **No way around the requirements.** The level stops at 10 minutes, so it never makes a form permanent in practice.
 - **Permanent is not free.** The form's hunger multiplies the race's own 1.75.
 - **Standing still while transformed does count as time.** Goku and Gohan mastered Super Saiyan by living in it, and the kills cannot be had by waiting. If it turns out too easy, count a second only when `world.Characters.Cold(slot)?.InCombat` is true: it is one more condition in stage 8.4.
-- **Stepping down does not count** as a completed transformation: only a form that runs out does. Otherwise pressing two keys would raise the level.
+- **Stepping down does not count** as a completed transformation: only a form that runs out does. Otherwise pressing two keys would raise the level. From level 5 a player can still shorten a form by alternating the keys and let it run out, which gives a point sooner. It never helps the permanent forms, so it is accepted.
 
 **How long it takes in real life**, without pauses:
 
@@ -578,6 +578,12 @@ if (command.Step > 0 && tired.On(world, command.Who) is not null) continue; // e
 ChangeForm(world, command.Who, form, next);
 ```
 
+- [x] Before those checks, skip a form that has just run out. The effect ends after `SlowWorld`, so `Inputs` of the next tick comes before the exhaustion: without this line, `U` in that tick gave a full new form.
+
+```csharp
+if (form == 0 && _active.Any(a => a.Id == command.Who)) continue;
+```
+
 - [x] Add `ChangeForm`, the only place where a form starts or is left by key.
 
 ```csharp
@@ -655,7 +661,7 @@ public void Died(World world, in CharacterDeath death)
 ```
 
 - **`death.Blow`** is true only for the three kinds of killing blow above.
-- **`death.Faction != death.KillerFaction`** leaves out victims of your own faction, otherwise killing your recruits would be the quickest way to unlock.
+- **`death.Faction != death.KillerFaction`** leaves out victims of your own faction, otherwise killing your recruits would be the quickest way to unlock. A recruit you dismiss changes faction at once, so killing them afterwards does count: Meitou keeps no trace that they were yours.
 - **`in`** is part of the signature: here the interface forces it, so a mistake does not compile.
 
 Blows land before `SlowWorld`, so the list is empty again when the tick ends and has nothing to save.
@@ -686,7 +692,7 @@ foreach (var id in _killers)
 _killers.Clear();
 ```
 
-`DialogueSystem` is one of the game's own systems, and `SystemOf` finds it. `Say` shows a speech bubble. It can be called only in the serial phases, like everything that changes the world.
+`DialogueSystem` is one of the game's own systems, and `SystemOf` finds it. `Say` shows a speech bubble. It can be called only in the serial phases, like everything that changes the world. It also lets the dead and the unconscious talk, so the code calls it through a small `Say` helper that checks `Medical.Incapacitated` first.
 
 ### 7.3 Block the transformation
 
@@ -787,7 +793,7 @@ if (world.Tick % 30 == 0) ShowStats(world);
 
 ### 8.1 Compute the level
 
-- [ ] Add `LevelOf`. The level is not saved: it always comes from the two numbers that are.
+- [x] Add `LevelOf`. The level is not saved: it always comes from the two numbers that are.
 
 ```csharp
 static int LevelOf(World world, CharacterId id) =>
@@ -796,7 +802,7 @@ static int LevelOf(World world, CharacterId id) =>
 
 ### 8.2 Announce it
 
-- [ ] Add one method that raises a number, and use it in the two places where you count: kills and completed transformations.
+- [x] Add one method that raises a number, and use it in the two places where you count: kills and completed transformations.
 
 ```csharp
 static void AddPoint(World world, CharacterId id, string key)
@@ -821,7 +827,7 @@ A second `Say` replaces the first, so at the tenth kill of a pure Saiyan, which 
 
 ### 8.3 Describe the goals
 
-- [ ] Add what each form needs to become permanent.
+- [x] Add what each form needs to become permanent.
 
 ```csharp
 static readonly (string Name, string TimeKey, int Seconds, int Kills)[] Goals =
@@ -831,13 +837,13 @@ static readonly (string Name, string TimeKey, int Seconds, int Kills)[] Goals =
 ];
 ```
 
-- [ ] In `Ready`, add `Goals[0].TimeKey` and `Goals[1].TimeKey` to the array of keys.
+- [x] In `Ready`, add `Goals[0].TimeKey` and `Goals[1].TimeKey` to the array of keys.
 
 The time is saved as whole seconds, one number for each form. An `int` is enough.
 
 ### 8.4 Count the time
 
-- [ ] In `SlowWorld`, in the case where the form is still on, add one second every 30 ticks.
+- [x] In `SlowWorld`, in the case where the form is still on, add one second every 30 ticks.
 
 ```csharp
 still.Add((id, form));
@@ -852,7 +858,7 @@ This counts simulated seconds: at 2x and 5x they pass faster, like the duration 
 
 ### 8.5 Make the forms last
 
-- [ ] Replace the fixed `SecondsOf` of stage 6.
+- [x] Replace the fixed `SecondsOf` of stage 6.
 
 ```csharp
 const int LevelForSecondForm = 5;
@@ -870,7 +876,7 @@ static double SecondsOf(World world, CharacterId id, int form)
 }
 ```
 
-- [ ] In `ChangeForm`, make the new form permanent when it is mastered. The first part and the `Apply` become:
+- [x] In `ChangeForm`, make the new form permanent when it is mastered. The first part and the `Apply` become:
 
 ```csharp
 double left = 1; // share of its time the old form still had
@@ -898,7 +904,7 @@ Reaching the goal while transformed does not change the timer that is running. T
 
 ### 8.6 Unlock the second form
 
-- [ ] In `MayRise`, add the second reason.
+- [x] In `MayRise`, add the second reason.
 
 ```csharp
 int kills = Get(world, id, Kills), level = LevelOf(world, id);
@@ -909,14 +915,14 @@ string? refusal =
 
 ### 8.7 Show the progress
 
-- [ ] Say where the Saiyan stands every time they leave a form: at the end of `ChangeForm`, with `if (next < form) SayProgress(world, id, form);`, and in `SlowWorld`, after `tired.Apply`, where the form has run out.
+- [x] Say where the Saiyan stands every time they leave a form: at the end of `ChangeForm`, with `if (next < form) SayProgress(world, id, form);`, and in `SlowWorld`, after `tired.Apply`, where the form has run out.
 
 ```csharp
 static void SayProgress(World world, CharacterId id, int form)
 {
     var goal = Goals[form - 1];
     string text = Mastered(world, id, form)
-        ? $"{goal.Name}: I can hold it for as long as I want."
+        ? $"{goal.Name}: from base, I can hold it for as long as I want."
         : $"Level {LevelOf(world, id)}. {goal.Name}: {Get(world, id, goal.TimeKey) / 60} of {goal.Seconds / 60} minutes, "
           + $"{Get(world, id, Kills)} of {goal.Kills} kills.";
     world.SystemOf<DialogueSystem>()?.Say(world, id, text);
@@ -927,7 +933,7 @@ static void SayProgress(World world, CharacterId id, int form)
 
 ### 8.8 Complete the stats window
 
-- [ ] In `SaiyanStats`, change the text of the stages and add two rows. `Kills` stays as it is.
+- [x] In `SaiyanStats`, change the text of the stages and add two rows. `Kills` stays as it is.
 
 ```csharp
 const string Stages = "0: locked. 1: unlocked. 2: permanent. The bar is the way to the next number.";
@@ -940,7 +946,7 @@ const string Stages = "0: locked. 1: unlocked. 2: permanent. The bar is the way 
 public static readonly ModSkill[] All = [Kills, Level, SuperSaiyan, SuperSaiyan2];
 ```
 
-- [ ] In `ShowStats`, replace the lines after the check.
+- [x] In `ShowStats`, replace the lines after the check.
 
 ```csharp
 CharacterId id = world.Characters.IdOf(i);
@@ -978,7 +984,7 @@ A row at 2 means that the next transformation is permanent, as in 8.5.
   - in the stats window the two forms go from 0 to 1 to 2 at the same moments;
   - save and load halfway to a goal: minutes and kills stay.
 - [ ] Play a while with a permanent form and watch the food: if hunger is not a real price, raise the two multipliers of 6.1.
-- [ ] Put all the numbers back, then commit.
+- [x] Put all the numbers back, then commit.
 
 ## Stage 9: Zenkai
 
@@ -990,7 +996,7 @@ A row at 2 means that the next transformation is permanent, as in 8.5.
 
 ### 9.1 Remember the coma
 
-- [ ] Add the two keys, also to the array in `Ready`.
+- [x] Add the two keys, also to the array in `Ready`.
 
 ```csharp
 const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai";
@@ -1000,7 +1006,7 @@ const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai";
 
 ### 9.2 Look once a second
 
-- [ ] In `SlowWorld`, call `CheckZenkai` **before** the line that returns when `_active` is empty: Zenkai has nothing to do with being transformed.
+- [x] In `SlowWorld`, call `CheckZenkai` **before** the line that returns when `_active` is empty: Zenkai has nothing to do with being transformed.
 
 ```csharp
 if (world.Tick % 30 == 0) CheckZenkai(world);
@@ -1037,12 +1043,12 @@ void CheckZenkai(World world)
 
 ### 9.3 Give the reward
 
-- [ ] Check the cooldown, then give the experience.
+- [x] Check the cooldown, then give the experience.
 
 ```csharp
 int hour = (int)world.GameHours;
 if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
-Set(world, id, ZenkaiAt, hour);
+Set(world, id, ZenkaiAt, (int)Math.Ceiling(world.GameHours)); // rounded up: never under 24 hours
 
 stats.Gain(StatsEnumerated.Strength, 2f);
 stats.Gain(StatsEnumerated.Toughness, 2f);
@@ -1057,7 +1063,7 @@ A coma during the cooldown gives nothing and is not kept for later.
 
 ### 9.4 Say it
 
-- [ ] Show a line above the character.
+- [x] Show a line above the character.
 
 ```csharp
 world.SystemOf<DialogueSystem>()?.Say(world, id, "I came back stronger!");
@@ -1071,7 +1077,7 @@ world.SystemOf<DialogueSystem>()?.Say(world, id, "I came back stronger!");
   - a plain knockout: nothing;
   - save during the coma, load, heal: the reward arrives;
   - Mu, the Greenlander, after a coma: nothing.
-- [ ] Commit.
+- [x] Commit.
 
 ## Stage 10: pure and hybrid
 
@@ -1081,7 +1087,7 @@ In Dragon Ball, Goten and Trunks transform as children: this is where the lower 
 
 ### 10.1 Describe the two races
 
-- [ ] Create `SaiyanRace.cs`.
+- [x] Create `SaiyanRace.cs`.
 
 ```csharp
 sealed record SaiyanRace(int KillsToUnlock, float ZenkaiXp)
@@ -1093,7 +1099,7 @@ sealed record SaiyanRace(int KillsToUnlock, float ZenkaiXp)
 
 ### 10.2 Tie them to the race records
 
-- [ ] In `Initialize`, turn the set of ids into a dictionary and pass it to `SaiyanSystem` in place of `raceIds`.
+- [x] In `Initialize`, turn the set of ids into a dictionary and pass it to `SaiyanSystem` in place of `raceIds`.
 
 Saiyan Race has two race records: `1535099-Saiyan Race.mod`, "Pure Blooded Saiyan", and `1535101-Saiyan Race.mod`, "Saiyan-Human Hybrid".
 
@@ -1107,7 +1113,7 @@ var races = c.Data.OfType(FcsRecordType.Race)
 
 ### 10.3 Use them
 
-- [ ] Replace `IsSaiyan` with `RaceOf`, remove the `KillsToUnlock` constant, and read both values from the race.
+- [x] Replace `IsSaiyan` with `RaceOf`, remove the `KillsToUnlock` constant, and read both values from the race.
 
 ```csharp
 SaiyanRace? RaceOf(CharacterCold? who) =>
@@ -1116,12 +1122,12 @@ SaiyanRace? RaceOf(CharacterCold? who) =>
 
 Where you wrote `if (!IsSaiyan(who)) continue;`, write `if (RaceOf(who) is not { } race) continue;`, then use `race.KillsToUnlock` and `race.ZenkaiXp`. The race check in `Inputs` becomes the same line, and `MayRise` gets `race` as a parameter. In `ShowStats` too, `KillsToUnlock` becomes `race.KillsToUnlock`.
 
-- [ ] In `SaiyanStats`, the first requirement of "Super Saiyan" becomes `"1: 10 kills, 5 for a hybrid"`: the text is the same for every character.
+- [x] In `SaiyanStats`, the first requirement of "Super Saiyan" becomes `"1: 10 kills, 5 for a hybrid"`: the text is the same for every character.
 
 ### 10.4 Check
 
 - [ ] In game, `U` on both Saiyans of `test-save`: one says "0 of 10", the other "0 of 5". After one kill each, the hybrid's bar in the stats window is twice as long.
-- [ ] Commit.
+- [x] Commit.
 
 ## Stage 11: sounds
 
@@ -1129,8 +1135,8 @@ Where you wrote `if (!IsSaiyan(who)) continue;`, write `if (RaceOf(who) is not {
 
 ### 11.1 Add the files
 
-- [ ] Put `power-up.wav` and `power-down.wav` in `mod/`: 16-bit PCM, 20 seconds at most.
-- [ ] In `SaiyanMeitou.csproj`, add `mod/*.wav` to `ModFile`, so that the build copies them and the CI puts them in the zip.
+- [x] Put `power-up.wav` and `power-down.wav` in `mod/`: 16-bit PCM, 20 seconds at most.
+- [x] In `SaiyanMeitou.csproj`, add `mod/*.wav` to `ModFile`, so that the build copies them and the CI puts them in the zip.
 
 ```xml
 <ModFile Include="$(TargetPath);mod/SaiyanMeitou.mod;mod/meitou.json;mod/*.wav" />
@@ -1140,7 +1146,7 @@ The repository and the Workshop page are public: use sounds you made or that hav
 
 ### 11.2 Play them
 
-- [ ] Pass a function that plays a sound to `SaiyanSystem`, and call it in the two places.
+- [x] Pass a function that plays a sound to `SaiyanSystem`, and call it in the two places.
 
 `c.PostSound(name, id)` plays a sound where the character is. A name ending in `.wav` is a file in your mod's folder. It can be called from any thread and does not change the world.
 
@@ -1160,7 +1166,7 @@ The lambda is needed because `PostSound` has optional parameters, so it cannot b
 ### 11.3 Check
 
 - [ ] In game: both sounds play, they get quieter from afar, the effects slider changes them, and loading a save made while transformed does not repeat the first one.
-- [ ] Commit.
+- [x] Commit.
 
 ## Stage 12: golden hair (trial first)
 

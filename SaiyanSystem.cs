@@ -1,3 +1,4 @@
+using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Dialogue;
@@ -5,23 +6,39 @@ using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
-sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> forms, StatusEffect tired, Action<string> log) : IWorldReady, ICharacterDeathObserver
+sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired,
+    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver
 {
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
 
     const string Mastery = "saiyan transformations";
     const string Kills = "saiyan kills";
-    const int KillsToUnlock = 10;
+    const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai"; // 1 from the coma to the reward, game hour of the last reward
+    const int LevelForSecondForm = 5;
 
-    bool IsSaiyan(CharacterCold? who) =>
-        who is { IsPlayer: true, Race: { } race } && raceIds.Contains(race.StringId);
+    // what each form needs to become permanent
+    static readonly (string Name, string TimeKey, int Seconds, int Kills)[] Goals =
+    [
+        ("Super Saiyan", "saiyan seconds 1", 2 * 3600, 120),
+        ("Super Saiyan 2", "saiyan seconds 2", 4 * 3600, 300),
+    ];
+
+    SaiyanRace? RaceOf(CharacterCold? who) =>
+        who is { IsPlayer: true, Race: { } race } ? races.GetValueOrDefault(race.StringId) : null;
 
     static int Get(World world, CharacterId id, string key) =>
         world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) ?? 0;
 
     static void Set(World world, CharacterId id, string key, int value) =>
         world.SaveFields.SetInt(id, CharacterSaveRecord.Stats, key, value);
+
+    // nobody speaks while dead or knocked out
+    static void Say(World world, CharacterId id, string text)
+    {
+        if (world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { Medical.Incapacitated: false })
+            world.SystemOf<DialogueSystem>()?.Say(world, id, text);
+    }
 
     public void Ready(World world, bool fromSave)
     {
@@ -31,14 +48,14 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         {
             if (world.Characters.Cold(i) is not { } who) continue;
 
-            if (who is { IsPlayer: true, Race: { } race } && raceIds.Contains(race.StringId))
-                log($"Saiyan: {race.StringId}, {who.Name}");
+            if (RaceOf(who) is not null)
+                log($"Saiyan: {who.Race!.StringId}, {who.Name}");
 
             if (who.Stats is { } stats && FormOn(stats) is > 0 and var form)
                 active.Add((world.Characters.IdOf(i), form));
 
             CharacterId id = world.Characters.IdOf(i);
-            foreach (string key in new[] { Mastery })
+            foreach (string key in new[] { Mastery, Kills, Coma, ZenkaiAt, Goals[0].TimeKey, Goals[1].TimeKey })
                 if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) is { } value)
                     Set(world, id, key, value);
         }
@@ -51,21 +68,37 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         foreach (var command in commands.OfType<TransformCommand>())
         {
             if (!world.Characters.TryResolveNext(command.Who, out int slot)) continue;
-            if (world.Characters.Cold(slot) is not { IsPlayer: true, Race: { } race, Medical.Dead: false, Stats: { } stats }) continue;
+            if (world.Characters.Cold(slot) is not { Medical.Dead: false, Stats: { } stats } who) continue;
+            if (RaceOf(who) is not { } race) continue;
 
-            if (!raceIds.Contains(race.StringId)) continue;
             int form = FormOn(stats), next = form + command.Step;
-            if (command.Step > 0 && !MayRise(world, command.Who, next)) continue;
+            // ran out at the end of the last tick: SlowWorld has yet to exhaust them
+            if (form == 0 && _active.Any(a => a.Id == command.Who)) continue;
             if (next < 0 || next > forms.Count) continue;
-            if (command.Step > 0 && tired.On(world, command.Who) is not null) continue;
+            if (command.Step > 0 && !MayRise(world, command.Who, race, next)) continue;
             ChangeForm(world, command.Who, form, next);
+            play(command.Step > 0 ? "power-up.wav" : "power-down.wav", command.Who);
         }
     }
 
 
     public void SlowWorld(World world)
     {
-        if (world.Tick % 30 == 0) ShowStats(world);
+        foreach (var id in _killers)
+        {
+            if (!world.Characters.TryResolveNext(id, out int slot) || RaceOf(world.Characters.Cold(slot)) is not { } race) continue;
+
+            AddPoint(world, id, Kills);
+            if (Get(world, id, Kills) == race.KillsToUnlock)
+                Say(world, id, "This power... I can feel it!");
+        }
+        _killers.Clear();
+
+        if (world.Tick % 30 == 0)
+        {
+            ShowStats(world);
+            CheckZenkai(world);
+        }
 
         if (_active.Length == 0) return;
         var still = new List<(CharacterId, int form)>();
@@ -85,39 +118,64 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
             if (forms[tuple.Form - 1].On(world, tuple.Id) is not null)
             {
                 still.Add(tuple);
+                if (world.Tick % 30 == 0)
+                {
+                    string key = Goals[tuple.Form - 1].TimeKey;
+                    Set(world, tuple.Id, key, Get(world, tuple.Id, key) + 1);
+                }
                 continue;
             }
 
-            // alive, but super has run out
-            int times = Get(world, tuple.Id, Mastery) + 1;
-            Set(world, tuple.Id, Mastery, times);
+            // alive, but the form has run out
+            AddPoint(world, tuple.Id, Mastery);
             tired.Apply(world, tuple.Id, 180 / World.SecondsPerGameHour);
+            SayProgress(world, tuple.Id, tuple.Form);
+            play("power-down.wav", tuple.Id);
         }
 
 
         if (still.Count != _active.Length) _active = [.. still];
-
-        foreach (var id in _killers)
-        {
-            if (!world.Characters.TryResolveNext(id, out int slot) || !IsSaiyan(world.Characters.Cold(slot))) continue;
-
-            int kills = Get(world, id, Kills) + 1;
-            Set(world, id, Kills, kills);
-            if (kills == KillsToUnlock)
-                world.SystemOf<DialogueSystem>()?.Say(world, id, "This power... I can feel it!");
-        }
-        _killers.Clear();
     }
 
-    bool MayRise(World world, CharacterId id, int next)
+    void CheckZenkai(World world)
+    {
+        for (int i = 0; i < world.Characters.HighWater; i++)
+        {
+            if (world.Characters.Cold(i) is not { Medical: { Dead: false } medical, Stats: { } stats } who || RaceOf(who) is not { } race) continue;
+
+            CharacterId id = world.Characters.IdOf(i);
+            bool wasInComa = Get(world, id, Coma) == 1;
+            if (medical.Coma)
+            {
+                if (!wasInComa) Set(world, id, Coma, 1);
+                continue;
+            }
+            if (!wasInComa || medical.Unconscious) continue;
+
+            // back on their feet
+            Set(world, id, Coma, 0);
+            int hour = (int)world.GameHours;
+            if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
+            Set(world, id, ZenkaiAt, (int)Math.Ceiling(world.GameHours)); // rounded up, so the wait is never under 24 hours
+
+            stats.Gain(StatsEnumerated.Strength, race.ZenkaiXp);
+            stats.Gain(StatsEnumerated.Toughness, race.ZenkaiXp);
+            stats.Gain(StatsEnumerated.MartialArts, race.ZenkaiXp);
+            Say(world, id, "I came back stronger!");
+        }
+    }
+
+    bool MayRise(World world, CharacterId id, SaiyanRace race, int next)
     {
         if (tired.On(world, id) is not null) return false;
 
-        int kills = Get(world, id, Kills);
-        string? refusal = next == 1 && kills < KillsToUnlock ? $"Not strong enough yet: {kills} of {KillsToUnlock} kills." : null;
+        int kills = Get(world, id, Kills), level = LevelOf(world, id);
+        string? refusal =
+            next == 1 && kills < race.KillsToUnlock ? $"Not strong enough yet: {kills} of {race.KillsToUnlock} kills." :
+            next == 2 && level < LevelForSecondForm ? $"I can't go further yet: level {level} of {LevelForSecondForm}." : null;
         if (refusal is null) return true;
 
-        world.SystemOf<DialogueSystem>()?.Say(world, id, refusal);
+        Say(world, id, refusal);
         return false;
     }
 
@@ -128,17 +186,49 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         return 0;
     }
 
-    static double SecondsOf(World world, CharacterId id, int form) => 90; // stage 8 makes it grow
+    static int LevelOf(World world, CharacterId id) =>
+        (Get(world, id, Kills) + Get(world, id, Mastery)) / 10;
+
+    static void AddPoint(World world, CharacterId id, string key)
+    {
+        int before = LevelOf(world, id);
+        Set(world, id, key, Get(world, id, key) + 1);
+        int level = LevelOf(world, id);
+        if (level > before)
+            Say(world, id, $"I'm getting used to this power. Level {level}!");
+    }
+
+    static bool Mastered(World world, CharacterId id, int form)
+    {
+        var goal = Goals[form - 1];
+        return Get(world, id, goal.TimeKey) >= goal.Seconds && Get(world, id, Kills) >= goal.Kills;
+    }
+
+    static double SecondsOf(World world, CharacterId id, int form)
+    {
+        int first = form == 1 ? 0 : LevelForSecondForm;
+        return Math.Min(600, 90 + 60 * Math.Max(0, LevelOf(world, id) - first));
+    }
+
+    static void SayProgress(World world, CharacterId id, int form)
+    {
+        var goal = Goals[form - 1];
+        string text = Mastered(world, id, form)
+            ? $"{goal.Name}: from base, I can hold it for as long as I want."
+            : $"Level {LevelOf(world, id)}. {goal.Name}: {Get(world, id, goal.TimeKey) / 60} of {goal.Seconds / 60} minutes, "
+              + $"{Get(world, id, Kills)} of {goal.Kills} kills.";
+        Say(world, id, text);
+    }
 
     void ChangeForm(World world, CharacterId id, int form, int next)
     {
         double left = 1; // share of its time the old form still had
+        bool timed = false; // the old form was running out
         if (form > 0)
         {
             var old = forms[form - 1].On(world, id)!.Value;
-            double total = SecondsOf(world, id, form);
-            if (!old.Forever && double.IsFinite(total))
-                left = Math.Min(1, old.TicksLeft * world.TickSeconds / total);
+            timed = !old.Forever;
+            if (timed) left = Math.Min(1, old.TicksLeft * world.TickSeconds / SecondsOf(world, id, form));
             if (next < form) left /= 2; // stepping down costs half of the time left
             forms[form - 1].Remove(world, id);
         }
@@ -146,30 +236,44 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         _active = [.. _active.Where(a => a.Id != id)];
         if (next > 0)
         {
-            forms[next - 1].Apply(world, id, SecondsOf(world, id, next) * left / World.SecondsPerGameHour);
+            // stepping down from a timed form never gives a permanent one, or it would refill the form above
+            bool forever = Mastered(world, id, next) && (next > form || !timed);
+            double seconds = forever ? double.PositiveInfinity : SecondsOf(world, id, next) * left;
+            forms[next - 1].Apply(world, id, seconds / World.SecondsPerGameHour);
             _active = [.. _active, (id, next)];
         }
         if (next == 0) tired.Apply(world, id, 180 / World.SecondsPerGameHour);
+        if (next < form) SayProgress(world, id, form);
     }
 
     void ShowStats(World world)
     {
         for (int i = 0; i < world.Characters.HighWater; i++)
         {
-            if (world.Characters.Cold(i) is not { Stats: { } stats } who || !IsSaiyan(who)) continue;
+            if (world.Characters.Cold(i) is not { Stats: { } stats } who || RaceOf(who) is not { } race) continue;
 
-            int kills = Get(world, world.Characters.IdOf(i), Kills);
+            CharacterId id = world.Characters.IdOf(i);
+            int kills = Get(world, id, Kills), level = LevelOf(world, id);
             SaiyanStats.Kills.Set(stats, kills);
-            SaiyanStats.SuperSaiyan.Set(stats, Math.Min(1, (float)kills / KillsToUnlock));
+            SaiyanStats.Level.Set(stats, (kills + Get(world, id, Mastery)) / 10f);
+            SaiyanStats.SuperSaiyan.Set(stats, kills < race.KillsToUnlock ? (float)kills / race.KillsToUnlock : 1 + TowardPermanent(world, id, 1));
+            SaiyanStats.SuperSaiyan2.Set(stats, level < LevelForSecondForm ? (float)level / LevelForSecondForm : 1 + TowardPermanent(world, id, 2));
         }
     }
 
+    // 0 to 1: the requirement that is further behind decides
+    static float TowardPermanent(World world, CharacterId id, int form)
+    {
+        var goal = Goals[form - 1];
+        float time = (float)Get(world, id, goal.TimeKey) / goal.Seconds, kills = (float)Get(world, id, Kills) / goal.Kills;
+        return Math.Min(1, Math.Min(time, kills));
+    }
+
+    // during Died the world may not change: count in SlowWorld, at the end of the same tick
     readonly List<CharacterId> _killers = [];
     public void Died(World world, in CharacterDeath death)
     {
-        {
-            if (death.Blow && death.Faction != death.KillerFaction)
-                _killers.Add(death.Killer);
-        }
+        if (death.Blow && death.Faction != death.KillerFaction)
+            _killers.Add(death.Killer);
     }
 }
