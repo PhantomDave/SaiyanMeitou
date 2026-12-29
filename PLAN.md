@@ -787,7 +787,7 @@ if (world.Tick % 30 == 0) ShowStats(world);
 
 ### 8.1 Compute the level
 
-- [ ] Add `LevelOf`. The level is not saved: it always comes from the two numbers that are.
+- [x] Add `LevelOf`. The level is not saved: it always comes from the two numbers that are.
 
 ```csharp
 static int LevelOf(World world, CharacterId id) =>
@@ -796,7 +796,7 @@ static int LevelOf(World world, CharacterId id) =>
 
 ### 8.2 Announce it
 
-- [ ] Add one method that raises a number, and use it in the two places where you count: kills and completed transformations.
+- [x] Add one method that raises a number, and use it in the two places where you count: kills and completed transformations.
 
 ```csharp
 static void AddPoint(World world, CharacterId id, string key)
@@ -821,7 +821,7 @@ A second `Say` replaces the first, so at the tenth kill of a pure Saiyan, which 
 
 ### 8.3 Describe the goals
 
-- [ ] Add what each form needs to become permanent.
+- [x] Add what each form needs to become permanent.
 
 ```csharp
 static readonly (string Name, string TimeKey, int Seconds, int Kills)[] Goals =
@@ -831,13 +831,13 @@ static readonly (string Name, string TimeKey, int Seconds, int Kills)[] Goals =
 ];
 ```
 
-- [ ] In `Ready`, add `Goals[0].TimeKey` and `Goals[1].TimeKey` to the array of keys.
+- [x] In `Ready`, add `Goals[0].TimeKey` and `Goals[1].TimeKey` to the array of keys.
 
 The time is saved as whole seconds, one number for each form. An `int` is enough.
 
 ### 8.4 Count the time
 
-- [ ] In `SlowWorld`, in the case where the form is still on, add one second every 30 ticks.
+- [x] In `SlowWorld`, in the case where the form is still on, add one second every 30 ticks.
 
 ```csharp
 still.Add((id, form));
@@ -852,7 +852,7 @@ This counts simulated seconds: at 2x and 5x they pass faster, like the duration 
 
 ### 8.5 Make the forms last
 
-- [ ] Replace the fixed `SecondsOf` of stage 6.
+- [x] Replace the fixed `SecondsOf` of stage 6.
 
 ```csharp
 const int LevelForSecondForm = 5;
@@ -870,7 +870,7 @@ static double SecondsOf(World world, CharacterId id, int form)
 }
 ```
 
-- [ ] In `ChangeForm`, make the new form permanent when it is mastered. The first part and the `Apply` become:
+- [x] In `ChangeForm`, make the new form permanent when it is mastered. The first part and the `Apply` become:
 
 ```csharp
 double left = 1; // share of its time the old form still had
@@ -898,7 +898,7 @@ Reaching the goal while transformed does not change the timer that is running. T
 
 ### 8.6 Unlock the second form
 
-- [ ] In `MayRise`, add the second reason.
+- [x] In `MayRise`, add the second reason.
 
 ```csharp
 int kills = Get(world, id, Kills), level = LevelOf(world, id);
@@ -909,7 +909,7 @@ string? refusal =
 
 ### 8.7 Show the progress
 
-- [ ] Say where the Saiyan stands every time they leave a form: at the end of `ChangeForm`, with `if (next < form) SayProgress(world, id, form);`, and in `SlowWorld`, after `tired.Apply`, where the form has run out.
+- [x] Say where the Saiyan stands every time they leave a form: at the end of `ChangeForm`, with `if (next < form) SayProgress(world, id, form);`, and in `SlowWorld`, after `tired.Apply`, where the form has run out.
 
 ```csharp
 static void SayProgress(World world, CharacterId id, int form)
@@ -927,7 +927,7 @@ static void SayProgress(World world, CharacterId id, int form)
 
 ### 8.8 Complete the stats window
 
-- [ ] In `SaiyanStats`, change the text of the stages and add two rows. `Kills` stays as it is.
+- [x] In `SaiyanStats`, change the text of the stages and add two rows. `Kills` stays as it is.
 
 ```csharp
 const string Stages = "0: locked. 1: unlocked. 2: permanent. The bar is the way to the next number.";
@@ -940,7 +940,7 @@ const string Stages = "0: locked. 1: unlocked. 2: permanent. The bar is the way 
 public static readonly ModSkill[] All = [Kills, Level, SuperSaiyan, SuperSaiyan2];
 ```
 
-- [ ] In `ShowStats`, replace the lines after the check.
+- [x] In `ShowStats`, replace the lines after the check.
 
 ```csharp
 CharacterId id = world.Characters.IdOf(i);
@@ -978,7 +978,7 @@ A row at 2 means that the next transformation is permanent, as in 8.5.
   - in the stats window the two forms go from 0 to 1 to 2 at the same moments;
   - save and load halfway to a goal: minutes and kills stay.
 - [ ] Play a while with a permanent form and watch the food: if hunger is not a real price, raise the two multipliers of 6.1.
-- [ ] Put all the numbers back, then commit.
+- [x] Put all the numbers back, then commit.
 
 ## Stage 9: Zenkai
 

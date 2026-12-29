@@ -12,7 +12,14 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
     const string Mastery = "saiyan transformations";
     const string Kills = "saiyan kills";
-    const int KillsToUnlock = 10;
+    const int KillsToUnlock = 10, LevelForSecondForm = 5;
+
+    // what each form needs to become permanent
+    static readonly (string Name, string TimeKey, int Seconds, int Kills)[] Goals =
+    [
+        ("Super Saiyan", "saiyan seconds 1", 2 * 3600, 120),
+        ("Super Saiyan 2", "saiyan seconds 2", 4 * 3600, 300),
+    ];
 
     bool IsSaiyan(CharacterCold? who) =>
         who is { IsPlayer: true, Race: { } race } && raceIds.Contains(race.StringId);
@@ -38,7 +45,7 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
                 active.Add((world.Characters.IdOf(i), form));
 
             CharacterId id = world.Characters.IdOf(i);
-            foreach (string key in new[] { Mastery, Kills })
+            foreach (string key in new[] { Mastery, Kills, Goals[0].TimeKey, Goals[1].TimeKey })
                 if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) is { } value)
                     Set(world, id, key, value);
         }
@@ -68,9 +75,8 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         {
             if (!world.Characters.TryResolveNext(id, out int slot) || !IsSaiyan(world.Characters.Cold(slot))) continue;
 
-            int kills = Get(world, id, Kills) + 1;
-            Set(world, id, Kills, kills);
-            if (kills == KillsToUnlock)
+            AddPoint(world, id, Kills);
+            if (Get(world, id, Kills) == KillsToUnlock)
                 world.SystemOf<DialogueSystem>()?.Say(world, id, "This power... I can feel it!");
         }
         _killers.Clear();
@@ -95,13 +101,18 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
             if (forms[tuple.Form - 1].On(world, tuple.Id) is not null)
             {
                 still.Add(tuple);
+                if (world.Tick % 30 == 0)
+                {
+                    string key = Goals[tuple.Form - 1].TimeKey;
+                    Set(world, tuple.Id, key, Get(world, tuple.Id, key) + 1);
+                }
                 continue;
             }
 
-            // alive, but super has run out
-            int times = Get(world, tuple.Id, Mastery) + 1;
-            Set(world, tuple.Id, Mastery, times);
+            // alive, but the form has run out
+            AddPoint(world, tuple.Id, Mastery);
             tired.Apply(world, tuple.Id, 180 / World.SecondsPerGameHour);
+            SayProgress(world, tuple.Id, tuple.Form);
         }
 
 
@@ -112,8 +123,10 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
     {
         if (tired.On(world, id) is not null) return false;
 
-        int kills = Get(world, id, Kills);
-        string? refusal = next == 1 && kills < KillsToUnlock ? $"Not strong enough yet: {kills} of {KillsToUnlock} kills." : null;
+        int kills = Get(world, id, Kills), level = LevelOf(world, id);
+        string? refusal =
+            next == 1 && kills < KillsToUnlock ? $"Not strong enough yet: {kills} of {KillsToUnlock} kills." :
+            next == 2 && level < LevelForSecondForm ? $"I can't go further yet: level {level} of {LevelForSecondForm}." : null;
         if (refusal is null) return true;
 
         world.SystemOf<DialogueSystem>()?.Say(world, id, refusal);
@@ -127,17 +140,49 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         return 0;
     }
 
-    static double SecondsOf(World world, CharacterId id, int form) => 90; // stage 8 makes it grow
+    static int LevelOf(World world, CharacterId id) =>
+        (Get(world, id, Kills) + Get(world, id, Mastery)) / 10;
+
+    static void AddPoint(World world, CharacterId id, string key)
+    {
+        int before = LevelOf(world, id);
+        Set(world, id, key, Get(world, id, key) + 1);
+        int level = LevelOf(world, id);
+        if (level > before)
+            world.SystemOf<DialogueSystem>()?.Say(world, id, $"I'm getting used to this power. Level {level}!");
+    }
+
+    static bool Mastered(World world, CharacterId id, int form)
+    {
+        var goal = Goals[form - 1];
+        return Get(world, id, goal.TimeKey) >= goal.Seconds && Get(world, id, Kills) >= goal.Kills;
+    }
+
+    static double SecondsOf(World world, CharacterId id, int form)
+    {
+        int first = form == 1 ? 0 : LevelForSecondForm;
+        return Math.Min(600, 90 + 60 * Math.Max(0, LevelOf(world, id) - first));
+    }
+
+    static void SayProgress(World world, CharacterId id, int form)
+    {
+        var goal = Goals[form - 1];
+        string text = Mastered(world, id, form)
+            ? $"{goal.Name}: I can hold it for as long as I want."
+            : $"Level {LevelOf(world, id)}. {goal.Name}: {Get(world, id, goal.TimeKey) / 60} of {goal.Seconds / 60} minutes, "
+              + $"{Get(world, id, Kills)} of {goal.Kills} kills.";
+        world.SystemOf<DialogueSystem>()?.Say(world, id, text);
+    }
 
     void ChangeForm(World world, CharacterId id, int form, int next)
     {
         double left = 1; // share of its time the old form still had
+        bool timed = false; // the old form was running out
         if (form > 0)
         {
             var old = forms[form - 1].On(world, id)!.Value;
-            double total = SecondsOf(world, id, form);
-            if (!old.Forever && double.IsFinite(total))
-                left = Math.Min(1, old.TicksLeft * world.TickSeconds / total);
+            timed = !old.Forever;
+            if (timed) left = Math.Min(1, old.TicksLeft * world.TickSeconds / SecondsOf(world, id, form));
             if (next < form) left /= 2; // stepping down costs half of the time left
             forms[form - 1].Remove(world, id);
         }
@@ -145,10 +190,14 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         _active = [.. _active.Where(a => a.Id != id)];
         if (next > 0)
         {
-            forms[next - 1].Apply(world, id, SecondsOf(world, id, next) * left / World.SecondsPerGameHour);
+            // stepping down from a timed form never gives a permanent one, or it would refill the form above
+            bool forever = Mastered(world, id, next) && (next > form || !timed);
+            double seconds = forever ? double.PositiveInfinity : SecondsOf(world, id, next) * left;
+            forms[next - 1].Apply(world, id, seconds / World.SecondsPerGameHour);
             _active = [.. _active, (id, next)];
         }
         if (next == 0) tired.Apply(world, id, 180 / World.SecondsPerGameHour);
+        if (next < form) SayProgress(world, id, form);
     }
 
     void ShowStats(World world)
@@ -157,10 +206,21 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         {
             if (world.Characters.Cold(i) is not { Stats: { } stats } who || !IsSaiyan(who)) continue;
 
-            int kills = Get(world, world.Characters.IdOf(i), Kills);
+            CharacterId id = world.Characters.IdOf(i);
+            int kills = Get(world, id, Kills), level = LevelOf(world, id);
             SaiyanStats.Kills.Set(stats, kills);
-            SaiyanStats.SuperSaiyan.Set(stats, Math.Min(1, (float)kills / KillsToUnlock));
+            SaiyanStats.Level.Set(stats, (kills + Get(world, id, Mastery)) / 10f);
+            SaiyanStats.SuperSaiyan.Set(stats, kills < KillsToUnlock ? (float)kills / KillsToUnlock : 1 + TowardPermanent(world, id, 1));
+            SaiyanStats.SuperSaiyan2.Set(stats, level < LevelForSecondForm ? (float)level / LevelForSecondForm : 1 + TowardPermanent(world, id, 2));
         }
+    }
+
+    // 0 to 1: the requirement that is further behind decides
+    static float TowardPermanent(World world, CharacterId id, int form)
+    {
+        var goal = Goals[form - 1];
+        float time = (float)Get(world, id, goal.TimeKey) / goal.Seconds, kills = (float)Get(world, id, Kills) / goal.Kills;
+        return Math.Min(1, Math.Min(time, kills));
     }
 
     // during Died the world may not change: count in SlowWorld, at the end of the same tick
