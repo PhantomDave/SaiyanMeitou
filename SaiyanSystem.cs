@@ -2,6 +2,7 @@ using Meitou.Data.Characters;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
+using Meitou.Simulation.Combat;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Population;
 using Meitou.Simulation.Saving;
@@ -9,13 +10,14 @@ using Meitou.Simulation.Saving;
 namespace SaiyanMeitou;
 
 sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, PopulationData data,
-    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver
+    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver
 {
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
 
     const string Mastery = "saiyan transformations";
-    const string Kills = "saiyan kills";
+    const string Kills = "saiyan kills", Knockouts = "saiyan knockouts"; // read them with KillsOf
+    const int KnockoutsPerKill = 3;
     const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai"; // 1 from the coma to the reward, game hour of the last reward
     const int LevelForSecondForm = 5;
 
@@ -28,6 +30,9 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     SaiyanRace? RaceOf(CharacterCold? who) =>
         who is { IsPlayer: true, Race: { } race } ? races.GetValueOrDefault(race.StringId) : null;
+
+    (CharacterCold Who, SaiyanRace Race)? Saiyan(World world, CharacterId id) =>
+        world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { } who && RaceOf(who) is { } race ? (who, race) : null;
 
     static int Get(World world, CharacterId id, string key) =>
         world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) ?? 0;
@@ -57,7 +62,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
                 active.Add((world.Characters.IdOf(i), form));
 
             CharacterId id = world.Characters.IdOf(i);
-            foreach (string key in new[] { Mastery, Kills, Coma, ZenkaiAt, Goals[0].TimeKey, Goals[1].TimeKey })
+            foreach (string key in new[] { Mastery, Kills, Knockouts, Coma, ZenkaiAt, Goals[0].TimeKey, Goals[1].TimeKey })
                 if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) is { } value)
                     Set(world, id, key, value);
         }
@@ -87,13 +92,34 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     public void SlowWorld(World world)
     {
-        foreach (var id in _killers)
+        // remember on each victim the last Saiyan who wounded it: the tag is saved with the game and goes away with the victim
+        foreach (var (by, victim, knockout) in _wounds)
         {
-            if (!world.Characters.TryResolveNext(id, out int slot) || RaceOf(world.Characters.Cold(slot)) is not { } race) continue;
+            if (Saiyan(world, by) is not { } saiyan || !world.Characters.TryResolveNext(victim, out int slot)) continue;
 
-            AddPoint(world, id, Kills);
-            if (Get(world, id, Kills) == race.KillsToUnlock)
-                Say(world, id, "This power... I can feel it!");
+            ulong id = world.LastingIds.GetOrGive(by).Value;
+            int hour = (int)world.GameHours;
+            var (_, _, downedBy, downedAt) = MarkOn(world, victim);
+            // the same victim counts as knocked out once in a while, or beating one prisoner would be enough
+            if (knockout && (downedBy == 0 || hour - downedAt > MarkHours) && world.Characters.Cold(slot)?.Faction != saiyan.Who.Faction)
+            {
+                (downedBy, downedAt) = (id, hour);
+                AddKill(world, by, saiyan.Race, Knockouts);
+            }
+
+            string tag = $"{id} {hour} {downedBy} {downedAt}";
+            if (world.CharacterTags.Get(victim, TagKey) != tag) world.CharacterTags.Set(victim, TagKey, tag);
+        }
+        _wounds.Clear();
+
+        foreach (var (id, victim) in _killers)
+        {
+            if (Saiyan(world, id) is not { } saiyan) continue;
+
+            // killed after knocking it out: only the kill counts
+            var mark = MarkOn(world, victim);
+            bool downed = mark.DownedBy == saiyan.Who.LastingId.Value && mark.DownedBy != 0 && (int)world.GameHours - mark.DownedAt <= MarkHours;
+            AddKill(world, id, saiyan.Race, Kills, downed);
         }
         _killers.Clear();
 
@@ -179,7 +205,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     {
         if (tired.On(world, id) is not null) return false;
 
-        int kills = Get(world, id, Kills), level = LevelOf(world, id);
+        int kills = KillsOf(world, id), level = LevelOf(world, id);
         string? refusal =
             next == 1 && kills < race.KillsToUnlock ? $"Not strong enough yet: {kills} of {race.KillsToUnlock} kills." :
             next == 2 && level < LevelForSecondForm ? $"I can't go further yet: level {level} of {LevelForSecondForm}." : null;
@@ -196,12 +222,25 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         return 0;
     }
 
-    static int LevelOf(World world, CharacterId id) =>
-        (Get(world, id, Kills) + Get(world, id, Mastery)) / 10;
+    static int KillsOf(World world, CharacterId id) =>
+        Get(world, id, Kills) + Get(world, id, Knockouts) / KnockoutsPerKill;
 
-    static void AddPoint(World world, CharacterId id, string key)
+    static int LevelOf(World world, CharacterId id) =>
+        (KillsOf(world, id) + Get(world, id, Mastery)) / 10;
+
+    void AddKill(World world, CharacterId id, SaiyanRace race, string key, bool wasDowned = false)
+    {
+        int before = KillsOf(world, id);
+        AddPoint(world, id, key, wasDowned);
+        if (before < race.KillsToUnlock && KillsOf(world, id) >= race.KillsToUnlock)
+            Say(world, id, "This power... I can feel it!");
+    }
+
+    // wasDowned: the victim had counted as a knock-out, which this kill replaces
+    static void AddPoint(World world, CharacterId id, string key, bool wasDowned = false)
     {
         int before = LevelOf(world, id);
+        if (wasDowned) Set(world, id, Knockouts, Math.Max(0, Get(world, id, Knockouts) - 1));
         Set(world, id, key, Get(world, id, key) + 1);
         int level = LevelOf(world, id);
         if (level > before)
@@ -211,7 +250,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     static bool Mastered(World world, CharacterId id, int form)
     {
         var goal = Goals[form - 1];
-        return Get(world, id, goal.TimeKey) >= goal.Seconds && Get(world, id, Kills) >= goal.Kills;
+        return Get(world, id, goal.TimeKey) >= goal.Seconds && KillsOf(world, id) >= goal.Kills;
     }
 
     static double SecondsOf(World world, CharacterId id, int form)
@@ -226,7 +265,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         string text = Mastered(world, id, form)
             ? $"{goal.Name}: from base, I can hold it for as long as I want."
             : $"Level {LevelOf(world, id)}. {goal.Name}: {Get(world, id, goal.TimeKey) / 60} of {goal.Seconds / 60} minutes, "
-              + $"{Get(world, id, Kills)} of {goal.Kills} kills.";
+              + $"{KillsOf(world, id)} of {goal.Kills} kills.";
         Say(world, id, text);
     }
 
@@ -297,8 +336,8 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (world.Characters.Cold(i) is not { Stats: { } stats } who || RaceOf(who) is not { } race) continue;
 
             CharacterId id = world.Characters.IdOf(i);
-            int kills = Get(world, id, Kills), level = LevelOf(world, id);
-            SaiyanStats.Kills.Set(stats, kills);
+            int kills = KillsOf(world, id), level = LevelOf(world, id);
+            SaiyanStats.Kills.Set(stats, kills + Get(world, id, Knockouts) % KnockoutsPerKill / (float)KnockoutsPerKill);
             SaiyanStats.Level.Set(stats, (kills + Get(world, id, Mastery)) / 10f);
             SaiyanStats.SuperSaiyan.Set(stats, kills < race.KillsToUnlock ? (float)kills / race.KillsToUnlock : 1 + TowardPermanent(world, id, 1));
             SaiyanStats.SuperSaiyan2.Set(stats, level < LevelForSecondForm ? (float)level / LevelForSecondForm : 1 + TowardPermanent(world, id, 2));
@@ -309,15 +348,47 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     static float TowardPermanent(World world, CharacterId id, int form)
     {
         var goal = Goals[form - 1];
-        float time = (float)Get(world, id, goal.TimeKey) / goal.Seconds, kills = (float)Get(world, id, Kills) / goal.Kills;
+        float time = (float)Get(world, id, goal.TimeKey) / goal.Seconds, kills = (float)KillsOf(world, id) / goal.Kills;
         return Math.Min(1, Math.Min(time, kills));
     }
 
-    // during Died the world may not change: count in SlowWorld, at the end of the same tick
-    readonly List<CharacterId> _killers = [];
+    const string TagKey = "saiyan.meitou"; // the mod's id
+    const int MarkHours = 24; // a death later than this is no longer the Saiyan's, and a knock-out counts again
+
+    // during HitResolved and Died the world may not change: both only write down, SlowWorld does the rest
+    readonly List<(CharacterId By, CharacterId Victim, bool Knockout)> _wounds = [];
+    readonly List<(CharacterId By, CharacterId Victim)> _killers = [];
+
+    public void HitResolved(World world, in CombatHit hit)
+    {
+        if (!hit.VictimWasAlive || hit.Damage.Cut + hit.Damage.Blunt + hit.Damage.Pierce <= 0) return;
+
+        bool knockout = !hit.VictimWasIncapacitated && hit.Source != CombatHitSource.Execution
+            && world.Characters.TryResolveNext(hit.Victim, out int slot)
+            && world.Characters.Cold(slot) is { Medical: { Unconscious: true, Dead: false } };
+        _wounds.Add((hit.Attacker, hit.Victim, knockout));
+    }
+
     public void Died(World world, in CharacterDeath death)
     {
-        if (death.Blow && death.Faction != death.KillerFaction)
-            _killers.Add(death.Killer);
+        if (death.Blow)
+        {
+            if (death.Faction != death.KillerFaction) _killers.Add((death.Killer, death.Victim));
+        }
+        // Meitou names no killer for wounds that kill later
+        else if (death is { Site: DeathSite.Other, Cause: DeathCause.BloodLoss or DeathCause.VitalPart })
+        {
+            var mark = MarkOn(world, death.Victim);
+            if (mark.HitBy == 0 || (int)world.GameHours - mark.HitAt > MarkHours) return;
+
+            var by = world.LastingIds.Find(new LastingId(mark.HitBy));
+            if (Saiyan(world, by) is { } saiyan && saiyan.Who.Faction != death.Faction) _killers.Add((by, death.Victim));
+        }
     }
+
+    // lasting ids, 0 for nobody, and game hours
+    static (ulong HitBy, int HitAt, ulong DownedBy, int DownedAt) MarkOn(World world, CharacterId victim) =>
+        world.CharacterTags.Get(victim, TagKey)?.Split(' ') is [var hitBy, var hitAt, var downedBy, var downedAt]
+        && ulong.TryParse(hitBy, out ulong a) && int.TryParse(hitAt, out int b) && ulong.TryParse(downedBy, out ulong c) && int.TryParse(downedAt, out int d)
+            ? (a, b, c, d) : default;
 }
