@@ -11,6 +11,8 @@ Select your Saiyans: `U` goes up one form, `Shift+U` goes down one (both rebinda
 - **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours. Stepping down to Super Saiyan from a Super Saiyan 2 that is running out gives a timed one: return to base to have the permanent one again.
 - **Zenkai**: a Saiyan who recovers from a coma gains some strength, toughness and martial arts, at most once every 24 game hours. Pure Saiyans gain more.
 
+Hair turns golden while transformed. The colour in your save does not change.
+
 The stats window shows kills, level and what is locked, unlocked or permanent, under "Saiyan".
 
 Version 0.1.0 has only the first form, for 90 seconds and without unlocking. The rest comes with the next release.
@@ -40,10 +42,6 @@ dotnet build
 1. Raise `version` in `mod/meitou.json`, commit and push.
 2. Push a tag that matches it, for example `v0.1.1` for `0.1.1`. The CI attaches `SaiyanMeitou.zip` to the release.
 3. For the Steam Workshop, copy the files from the zip into the `contentfolder` of your `workshop.vdf`, update `changenote` and run `steamcmd +login <account> +workshop_build_item <path to workshop.vdf> +quit`. Check `visibility` first, because every upload applies it: `0` is public, `2` is private.
-
-## Next steps
-
-**Golden hair** while transformed, if a trial in game goes well. See stage 12 of [PLAN.md](PLAN.md).
 
 ## AI disclosure
 

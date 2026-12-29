@@ -1178,7 +1178,7 @@ The lambda is needed because `PostSound` has optional parameters, so it cannot b
 
 ### 12.1 The trial
 
-- [ ] On a branch, add the method and call it from `SlowWorld` for those who are still transformed.
+- [x] On a branch, add the method and call it from `SlowWorld` for those who are still transformed.
 
 ```csharp
 using Meitou.Data.Characters;        // CharacterAppearance
@@ -1217,7 +1217,7 @@ void GoldenHair(CharacterId id, CharacterCold who)
 
 ### 12.2 Go back
 
-- [ ] Restore the look when the form runs out, when the character dies, and in `Inputs` when `Shift+U` brings them to base (`next == 0`).
+- [x] Restore the look when the form runs out, when the character dies, and in `Inputs` when `Shift+U` brings them to base (`next == 0`).
 
 ```csharp
 void RestoreHair(CharacterId id, CharacterCold who)
@@ -1229,6 +1229,8 @@ void RestoreHair(CharacterId id, CharacterCold who)
 The record already holds the original colour, so rebuilding is enough. For a character that is no longer in the world, just call `_golden.Remove(id)`.
 
 ### 12.3 Decide
+
+- [x] Without graphics, on `test-save`: the hair is golden in both forms and goes back at the end, on `Shift+U` to base and on death; when Meitou rebuilds the look it is golden again; a save written while transformed holds the original sliders, and after loading it the hair is golden again.
 
 - [ ] In game, before merging the branch:
   - the hair turns gold and back, with no flicker or visible stall;

@@ -1,12 +1,14 @@
+using Meitou.Data.Characters;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Dialogue;
+using Meitou.Simulation.Population;
 using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
-sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired,
+sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, PopulationData data,
     Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver
 {
     volatile (CharacterId Id, int Form)[] _active = [];
@@ -77,6 +79,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (next < 0 || next > forms.Count) continue;
             if (command.Step > 0 && !MayRise(world, command.Who, race, next)) continue;
             ChangeForm(world, command.Who, form, next);
+            if (next == 0) RestoreHair(command.Who, who);
             play(command.Step > 0 ? "power-up.wav" : "power-down.wav", command.Who);
         }
     }
@@ -105,12 +108,17 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         foreach (var tuple in _active)
         {
             // left the world: forget it
-            if (!world.Characters.TryResolveNext(tuple.Id, out int slot)) continue;
+            if (!world.Characters.TryResolveNext(tuple.Id, out int slot) || world.Characters.Cold(slot) is not { } who)
+            {
+                _golden.Remove(tuple.Id);
+                continue;
+            }
 
             // dead: drop the effect, no exhaustion
-            if (world.Characters.Cold(slot) is { Medical.Dead: true })
+            if (who.Medical is { Dead: true })
             {
                 forms[tuple.Form - 1].Remove(world, tuple.Id);
+                RestoreHair(tuple.Id, who);
                 continue;
             }
 
@@ -118,6 +126,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (forms[tuple.Form - 1].On(world, tuple.Id) is not null)
             {
                 still.Add(tuple);
+                GoldenHair(tuple.Id, who);
                 if (world.Tick % 30 == 0)
                 {
                     string key = Goals[tuple.Form - 1].TimeKey;
@@ -131,6 +140,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             tired.Apply(world, tuple.Id, 180 / World.SecondsPerGameHour);
             SayProgress(world, tuple.Id, tuple.Form);
             play("power-down.wav", tuple.Id);
+            RestoreHair(tuple.Id, who);
         }
 
 
@@ -244,6 +254,40 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         }
         if (next == 0) tired.Apply(world, id, 180 / World.SecondsPerGameHour);
         if (next < form) SayProgress(world, id, form);
+    }
+
+    // hue, saturation and brightness sliders of the character editor, 0 to 100
+    static readonly (string Slider, float Value)[] Gold = [("Hair Colour", 13), ("Hair Saturation", 80), ("Hair Brightness", 100)];
+
+    // the golden look made for each character: Meitou makes a new one by itself, for example when clothes change
+    readonly Dictionary<CharacterId, CharacterAppearance?> _golden = [];
+
+    // The look is not saved, the sliders are: they are golden only while the look is rebuilt, so no save ever holds them.
+    void GoldenHair(CharacterId id, CharacterCold who)
+    {
+        if (_golden.TryGetValue(id, out var last) && ReferenceEquals(last, who.Appearance)) return;
+
+        if (who.Appearance?.Loadout?.Appearance.Record is { } body)
+        {
+            var before = Gold.Select(g => body.Floats.TryGetValue(g.Slider, out float v) ? v : (float?)null).ToArray();
+            try
+            {
+                foreach (var (slider, value) in Gold) body.Floats[slider] = value;
+                CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
+            }
+            finally
+            {
+                for (int i = 0; i < Gold.Length; i++)
+                    if (before[i] is { } v) body.Floats[Gold[i].Slider] = v;
+                    else body.Floats.Remove(Gold[i].Slider);
+            }
+        }
+        _golden[id] = who.Appearance;
+    }
+
+    void RestoreHair(CharacterId id, CharacterCold who)
+    {
+        if (_golden.Remove(id)) CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
     }
 
     void ShowStats(World world)
