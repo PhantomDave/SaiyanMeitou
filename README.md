@@ -35,12 +35,14 @@ dotnet build
 
 ## Next steps
 
-Ideas for future versions, in no particular order:
+Planned for the next version, in this order. [PLAN.md](PLAN.md) has the steps, from stage 5 on:
 
-- **Golden hair** during the transformation. MeitouClient has no ready-made function for it, so it needs a trial first.
-- **Sounds** when the transformation starts and ends.
-- **Unlocking by kills**: a Saiyan earns the transformation by fighting, and the count is kept in your saves.
-- **Different forms** for pure and hybrid Saiyans.
+1. **Mastery**: the more a Saiyan transforms, the shorter the exhaustion.
+2. **Zenkai**: a Saiyan who recovers from a coma comes back a little stronger, at most once a day.
+3. **Unlocking by kills**: a Saiyan earns the transformation by fighting, and the count is kept in your saves.
+4. **Different values** for pure and hybrid Saiyans: hybrids unlock sooner, pure Saiyans gain more from a Zenkai.
+5. **Sounds** when the transformation starts and ends.
+6. **Golden hair** during the transformation, if a trial in game goes well.
 
 ## AI disclosure
 

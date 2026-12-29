@@ -1,6 +1,6 @@
 # Saiyan transformation for Meitou: plan
 
-**Goal:** a key transforms the selected Saiyans for 90 seconds, with bonuses and a golden aura, then leaves them exhausted for 180.
+**Goal:** a key transforms the selected Saiyans for 90 seconds, with bonuses and a golden aura, then leaves them exhausted for 180. Stages 0-4 are version 0.1.0. Stages 5-10 are the next version: mastery, Zenkai, unlocking by kills, different values for pure and hybrid Saiyans, sounds and golden hair.
 
 **Architecture:** a separate mod, a C# DLL plus a `.mod` with no records. The key queues a command, a simulation system validates it and applies a status effect, and the interface draws the aura from the list of active characters. Meitou's status effects handle duration and bonuses, and are already part of its saves.
 
@@ -20,6 +20,15 @@
 | Exhaustion                        | 180 s, hunger x2, no transformation  |
 | Aura                              | rgb (1, 0.8, 0.2), strength 0.5      |
 
+The numbers of the next version are guesses to confirm by playing:
+
+| Value                                | Pure                               | Hybrid       |
+| ------------------------------------ | ---------------------------------- | ------------ |
+| Kills to unlock the transformation   | 10                                 | 5            |
+| Zenkai: XP to each of the 3 stats    | 2                                  | 1            |
+| Zenkai: at most once every           | 24 game hours                      | same         |
+| Mastery: exhaustion                  | 6 s less per transformation, down from 180 s to 60 s | same |
+
 ## Constraints
 
 - Do not copy or change Saiyan Race's files, models or textures: its author requires permission, also for changes made with generative AI.
@@ -35,6 +44,8 @@
 | `TransformCommand.cs` | the command the key queues (stage 2)                                 |
 | `SaiyanSystem.cs`     | recognises Saiyans, validates, transforms, exhausts (stages 1-3)     |
 | `mod/`                | `meitou.json` and the `.mod` with no records                         |
+| `SaiyanForm.cs`       | the values that differ between pure and hybrid (stage 8)             |
+| `mod/*.wav`           | the two sounds (stage 9)                                             |
 | `test.sh`             | starts Meitou on `test-save` with only the mods of `test-mods.cfg`   |
 
 ---
@@ -355,6 +366,419 @@ Do not decide who glows from `CharacterSnapshot.Effects`: it is filled in only f
 - [ ] In game: aura still on after deselecting, off when the transformation ends, absent after loading another game.
 - [x] Commit.
 
+## Before stages 5-10
+
+The snippets of these stages were compiled against `Meitou.References` 0.57.0 and run without graphics on `test-save` with a scripted test: `mod-check` passed over 3000 ticks. What a script cannot show, such as sounds, the look on screen and a save made in game, is in each stage's check.
+
+Do the stages in order. Each one works on its own, so you can stop and release after any of them.
+
+Two things make testing faster:
+
+- **Dev console** (`Insert`, or `Ctrl` and the backquote key): `heal` heals the selected character.
+- **Debug menu** (`F10`): it has a row that damages characters.
+
+## Stage 5: mastery
+
+**Result:** every completed transformation makes the next exhaustion 6 seconds shorter, down to 60. The count survives a save.
+
+**Why a count and not the time:** every transformation lasts the same 90 seconds, so counting them measures the time spent transformed.
+
+### 5.1 Keep a number on a character
+
+- [ ] In `SaiyanSystem`, add the key and the two helpers.
+
+`world.SaveFields` keeps small values on a character under a key you choose. Meitou writes them into the character's record in the save and includes them in the determinism check, so you need no file format of your own. The keys go into saves: never change them.
+
+```csharp
+using Meitou.Simulation;        // World, CharacterId
+using Meitou.Simulation.Saving; // CharacterSaveRecord
+
+const string Mastery = "saiyan transformations";
+
+static int Get(World world, CharacterId id, string key) =>
+    world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) ?? 0;
+
+static void Set(World world, CharacterId id, string key, int value) =>
+    world.SaveFields.SetInt(id, CharacterSaveRecord.Stats, key, value);
+```
+
+- **`CharacterSaveRecord.Stats`** says which record of the save holds the value: the one with the character's skills.
+- **`Int`** returns `null` when the character has no such value. There are also `Float`, `Bool` and `String`.
+- **`SetInt`** works only in the serial phases (`Ready`, `Inputs`, `SlowWorld`). It throws for a character that is not in the world.
+
+### 5.2 Carry the numbers over after a load
+
+- [ ] In `Ready`, for each Saiyan of the squad, read every key and set it again.
+
+After a load, `Int` reads what the save held, but only values set in this session go into the next save. Without this step a number you did not touch would be lost at the second save.
+
+```csharp
+CharacterId id = world.Characters.IdOf(i);
+foreach (var key in new[] { Mastery })
+    if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) is { } value)
+        Set(world, id, key, value);
+```
+
+Put it in the branch that already logs the squad's Saiyans. The next stages only add their keys to the array.
+
+### 5.3 Count, and shorten the exhaustion
+
+- [ ] In `SlowWorld`, in the case where `super` has run out, count the transformation and compute the duration.
+
+```csharp
+int times = Get(world, id, Mastery) + 1;
+Set(world, id, Mastery, times);
+int seconds = Math.Max(60, 180 - 6 * (times - 1));
+tired.Apply(world, id, seconds / World.SecondsPerGameHour);
+```
+
+The first exhaustion still lasts 180 seconds, and the 21st reaches the minimum. Dying while transformed does not count, because that case comes first and leaves the list.
+
+### 5.4 Check
+
+- [ ] In game, with the step raised from 6 to 60 so that you see it at once:
+  - first transformation: 180 seconds of exhaustion; second: 120; third and later: 60;
+  - save, load, save again, load again: the next exhaustion is still the short one.
+- [ ] Put the step back to 6, then commit.
+
+## Stage 6: Zenkai
+
+**Result:** a Saiyan who recovers from a coma gains some Strength, Toughness and Martial Arts, at most once every 24 game hours.
+
+**What counts as near death:** Kenshi's recovery coma. `Medical.Coma` turns on when a vital part falls below the character's knockout point, and off when no vital part is below zero any more. A plain knockout does not set it.
+
+**Why not `IKnockoutObserver`:** Meitou has an interface that tells you when a character faints or wakes up. The coma can start after the faint and is over by the time of waking, so its message does not say whether there was one. Looking once a second is simpler and right.
+
+### 6.1 Remember the coma
+
+- [ ] Add the keys, also to the array in `Ready`, and a helper to recognise a Saiyan of the squad.
+
+```csharp
+const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai";
+
+bool IsSaiyan(CharacterCold? who) =>
+    who is { IsPlayer: true, Race: { } race } && raceIds.Contains(race.StringId);
+```
+
+`Coma` is 1 from the start of the coma until the reward. As a saved number it also survives a save made while the character lies on the ground. `ZenkaiAt` is the game hour of the last Zenkai.
+
+### 6.2 Look once a second
+
+- [ ] In `SlowWorld`, call `CheckZenkai` **before** the line that returns when `_active` is empty: Zenkai has nothing to do with being transformed.
+
+```csharp
+if (world.Tick % 30 == 0) CheckZenkai(world);
+```
+
+`world.Tick` counts the ticks, 30 per second at 1x. Use it for anything periodic, never the system clock.
+
+```csharp
+using Meitou.Data.Gameplay.Bodies; // StatsEnumerated
+using Meitou.Simulation;           // World, CharacterId, CharacterCold
+
+void CheckZenkai(World world)
+{
+    for (int i = 0; i < world.Characters.HighWater; i++)
+    {
+        if (world.Characters.Cold(i) is not { Medical: { Dead: false } medical, Stats: { } stats } who) continue;
+        if (!IsSaiyan(who)) continue;
+
+        CharacterId id = world.Characters.IdOf(i);
+        bool wasInComa = Get(world, id, Coma) == 1;
+
+        if (medical.Coma)
+        {
+            if (!wasInComa) Set(world, id, Coma, 1);
+            continue;
+        }
+        if (!wasInComa || medical.Unconscious) continue;
+
+        Set(world, id, Coma, 0);
+        // back on their feet: the reward (6.3)
+    }
+}
+```
+
+### 6.3 Give the reward
+
+- [ ] Check the cooldown, then give the experience.
+
+```csharp
+int hour = (int)world.GameHours;
+if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
+Set(world, id, ZenkaiAt, hour);
+
+stats.Gain(StatsEnumerated.Strength, 2f);
+stats.Gain(StatsEnumerated.Toughness, 2f);
+stats.Gain(StatsEnumerated.MartialArts, 2f);
+```
+
+- **`world.GameHours`** is the game's clock in hours, as a `double`. It is saved with the game.
+- **Read `ZenkaiAt` without `Get`:** `Get` turns "never" into 0, and hour 0 would block the first Zenkai of a new game.
+- **`Gain(stat, amount)`** gives experience, not levels. Kenshi's curve shrinks it as the stat grows, and the race multiplies it. With 2, in the scripted test a Saiyan with 25 Strength gained 1.1 levels; near 100 the gain is almost nothing. That curve is already the upper limit you need. It ignores amounts above 20.
+
+A coma during the cooldown gives nothing and is not kept for later.
+
+### 6.4 Say it
+
+- [ ] Show a line above the character.
+
+`DialogueSystem` is one of the game's own systems, and `SystemOf` finds it. `Say` shows a speech bubble. It can be called only in the serial phases, like everything that changes the world.
+
+```csharp
+using Meitou.Simulation.Dialogue; // DialogueSystem
+
+world.SystemOf<DialogueSystem>()?.Say(world, id, "I came back stronger!");
+```
+
+### 6.5 Check
+
+- [ ] In game:
+  - damage a Saiyan until the coma, then `heal`: the line shows and the three stats go up;
+  - again at once: nothing;
+  - a plain knockout: nothing;
+  - save during the coma, load, heal: the reward arrives;
+  - Mu, the Greenlander, after a coma: nothing.
+- [ ] Commit.
+
+## Stage 7: unlock by kills
+
+**Result:** a Saiyan can transform only after 10 kills. Before that, the key only says how many are missing.
+
+**What counts as a kill:** the killing blow, from a melee weapon, a bolt or an execution. In Kenshi most enemies are knocked out and then bleed to death, and Meitou names no killer for those. So 10 kills take longer than 10 fights won: keep this in mind when you tune the number.
+
+Your Saiyans in existing saves start from zero, even if they have already transformed.
+
+### 7.1 Hear about deaths
+
+- [ ] Declare `ICharacterDeathObserver` on `SaiyanSystem`, next to `IWorldReady`, and collect the killers.
+
+Meitou calls `Died` once for every death in the world, on the simulation thread. **During this call you may not change the world**, not even a saved number: other systems are halfway through their work. So write down the killer and count in `SlowWorld`, at the end of the same tick.
+
+```csharp
+using Meitou.Simulation;        // World, CharacterId
+using Meitou.Simulation.Bodies; // ICharacterDeathObserver, CharacterDeath
+
+readonly List<CharacterId> _killers = [];
+
+public void Died(World world, in CharacterDeath death)
+{
+    if (death.Blow && death.Faction != death.KillerFaction)
+        _killers.Add(death.Killer);
+}
+```
+
+- **`death.Blow`** is true only for the three kinds of killing blow above.
+- **`death.Faction != death.KillerFaction`** leaves out victims of your own faction, otherwise killing your recruits would be the quickest way to unlock.
+- **`in`** is part of the signature: here the interface forces it, so a mistake does not compile.
+
+Blows land before `SlowWorld`, so the list is empty again when the tick ends and has nothing to save.
+
+### 7.2 Count
+
+- [ ] Add the key, also to the array in `Ready`, and at the start of `SlowWorld`, before the early return, count and empty the list.
+
+```csharp
+const string Kills = "saiyan kills";
+const int KillsToUnlock = 10;
+
+foreach (var id in _killers)
+{
+    if (!world.Characters.TryResolveNext(id, out int slot) || !IsSaiyan(world.Characters.Cold(slot))) continue;
+
+    int kills = Get(world, id, Kills) + 1;
+    Set(world, id, Kills, kills);
+    if (kills == KillsToUnlock)
+        world.SystemOf<DialogueSystem>()?.Say(world, id, "This power... I can feel it!");
+}
+_killers.Clear();
+```
+
+### 7.3 Block the transformation
+
+- [ ] In `Inputs`, after the checks you already have and before `super.Apply`, stop those who are not ready.
+
+```csharp
+int kills = Get(world, command.Who, Kills);
+if (kills < KillsToUnlock)
+{
+    world.SystemOf<DialogueSystem>()?.Say(world, command.Who, $"Not strong enough yet: {kills} of {KillsToUnlock} kills.");
+    continue;
+}
+```
+
+### 7.4 Check
+
+- [ ] In game, with `KillsToUnlock` at 2:
+  - `U` at once: the line with "0 of 2", no transformation;
+  - a kill by Mu does not raise the Saiyans' count, and the two Saiyans count separately;
+  - at the second kill the line shows and `U` works;
+  - save and load in between: the count stays;
+  - the console's `kill` command does not count, because it names no killer.
+- [ ] Put it back to 10, then commit.
+
+## Stage 8: pure and hybrid
+
+**Result:** hybrids unlock with half the kills, and pure Saiyans gain twice as much from a Zenkai.
+
+In Dragon Ball, Goten and Trunks transform as children: this is where the lower number comes from. The smaller Zenkai is a balance choice, not lore.
+
+### 8.1 Describe the two forms
+
+- [ ] Create `SaiyanForm.cs`.
+
+```csharp
+sealed record SaiyanForm(int KillsToUnlock, float ZenkaiXp)
+{
+    public static readonly SaiyanForm Pure = new(KillsToUnlock: 10, ZenkaiXp: 2f);
+    public static readonly SaiyanForm Hybrid = new(KillsToUnlock: 5, ZenkaiXp: 1f);
+}
+```
+
+### 8.2 Tie them to the races
+
+- [ ] In `Initialize`, turn the set of ids into a dictionary and pass it to `SaiyanSystem` in place of `raceIds`.
+
+Saiyan Race has two race records: `1535099-Saiyan Race.mod`, "Pure Blooded Saiyan", and `1535101-Saiyan Race.mod`, "Saiyan-Human Hybrid".
+
+```csharp
+using Meitou.Data.Fcs; // FcsRecordType
+
+var forms = c.Data.OfType(FcsRecordType.Race)
+    .Where(r => r.BaseName.Contains("Saiyan"))
+    .ToDictionary(r => r.StringId, r => r.StringId == "1535101-Saiyan Race.mod" ? SaiyanForm.Hybrid : SaiyanForm.Pure);
+```
+
+### 8.3 Use them
+
+- [ ] Replace `IsSaiyan` with `FormOf`, remove the `KillsToUnlock` constant, and read both values from the form.
+
+```csharp
+SaiyanForm? FormOf(CharacterCold? who) =>
+    who is { IsPlayer: true, Race: { } race } ? forms.GetValueOrDefault(race.StringId) : null;
+```
+
+Where you wrote `if (!IsSaiyan(who)) continue;`, write `if (FormOf(who) is not { } form) continue;`, then use `form.KillsToUnlock` and `form.ZenkaiXp`. The race check in `Inputs` becomes the same line.
+
+### 8.4 Check
+
+- [ ] In game, `U` on both Saiyans of `test-save`: one says "0 of 10", the other "0 of 5".
+- [ ] Commit.
+
+## Stage 9: sounds
+
+**Result:** one sound when the transformation starts and one when it ends.
+
+### 9.1 Add the files
+
+- [ ] Put `power-up.wav` and `power-down.wav` in `mod/`: 16-bit PCM, 20 seconds at most.
+- [ ] In `SaiyanMeitou.csproj`, add `mod/*.wav` to `ModFile`, so that the build copies them and the CI puts them in the zip.
+
+```xml
+<ModFile Include="$(TargetPath);mod/SaiyanMeitou.mod;mod/meitou.json;mod/*.wav" />
+```
+
+The repository and the Workshop page are public: use sounds you made or that have a licence allowing it, not ones taken from the anime or from a game.
+
+### 9.2 Play them
+
+- [ ] Pass a function that plays a sound to `SaiyanSystem`, and call it in the two places.
+
+`c.PostSound(name, id)` plays a sound where the character is. A name ending in `.wav` is a file in your mod's folder. It can be called from any thread and does not change the world.
+
+```csharp
+// SaiyanSystem's constructor gets one more parameter
+Action<string, CharacterId> play
+
+// SaiyanMod, where the system is created
+(sound, id) => c.PostSound(sound, id)
+```
+
+- `play("power-up.wav", command.Who)` in `Inputs`, after `super.Apply` returned `true`.
+- `play("power-down.wav", id)` in `SlowWorld`, after `tired.Apply`.
+
+The lambda is needed because `PostSound` has optional parameters, so it cannot be passed directly. A missing file does not raise an error: it is written once to `log.txt`.
+
+### 9.3 Check
+
+- [ ] In game: both sounds play, they get quieter from afar, the effects slider changes them, and loading a save made while transformed does not repeat the first one.
+- [ ] Commit.
+
+## Stage 10: golden hair (trial first)
+
+**Result:** golden hair while transformed, the original colour afterwards.
+
+**This is the uncertain one.** Meitou has no function to change hair colour, so this uses a detour. In the scripted test the colour changed and came back, and the character's own record stayed intact. Nobody has seen it on screen yet. Do the trial on a branch, and drop the stage if it looks wrong.
+
+**How it works:** a character has a record with the sliders of the character editor, and Meitou builds the look from it. The record goes into the save, the look does not. So you change the sliders, have the look rebuilt, and put the sliders back **at once**, in the same method: no save can ever see the golden values.
+
+### 10.1 The trial
+
+- [ ] On a branch, add the method and call it from `SlowWorld` for those who are still transformed.
+
+```csharp
+using Meitou.Data.Characters;        // CharacterAppearance
+using Meitou.Simulation;             // CharacterId, CharacterCold
+using Meitou.Simulation.Bodies;      // CharacterRefresh, CharacterRefreshKind
+using Meitou.Simulation.Population;  // PopulationData
+
+static readonly (string Slider, float Value)[] Gold =
+    [("Hair Colour", 13), ("Hair Saturation", 80), ("Hair Brightness", 100)];
+
+readonly Dictionary<CharacterId, CharacterAppearance?> _golden = [];
+
+void GoldenHair(CharacterId id, CharacterCold who)
+{
+    if (_golden.TryGetValue(id, out var last) && ReferenceEquals(last, who.Appearance)) return;
+
+    if (who.Appearance?.Loadout?.Appearance.Record is { } body)
+    {
+        var before = Gold.Select(g => body.Floats.TryGetValue(g.Slider, out float v) ? v : (float?)null).ToArray();
+        foreach (var (slider, value) in Gold) body.Floats[slider] = value;
+
+        CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
+
+        for (int i = 0; i < Gold.Length; i++)
+            if (before[i] is { } v) body.Floats[Gold[i].Slider] = v;
+            else body.Floats.Remove(Gold[i].Slider);
+    }
+    _golden[id] = who.Appearance;
+}
+```
+
+- **`data`** is one more constructor parameter, a `PopulationData`: pass `c.Population`.
+- **`Refresh(…, Look)`** rebuilds the look from the record, the clothes and the limbs. Serial phases only.
+- **The sliders** go from 0 to 100: hue, saturation, brightness. These are the values to tune by eye.
+- **Why the dictionary:** Meitou also rebuilds the look by itself, for example when the character changes clothes, and the hair goes back to normal. A new look is a new object, so when `Appearance` is not the one you made, you do it again. The same comparison colours the hair again after a load.
+
+### 10.2 Go back
+
+- [ ] Restore the look when the transformation ends, when the character dies, and forget those who left the world.
+
+```csharp
+void RestoreHair(CharacterId id, CharacterCold who)
+{
+    if (_golden.Remove(id)) CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
+}
+```
+
+The record already holds the original colour, so rebuilding is enough. For a character that is no longer in the world, just call `_golden.Remove(id)`.
+
+### 10.3 Decide
+
+- [ ] In game, before merging the branch:
+  - the hair turns gold and back, with no flicker or visible stall;
+  - the beard follows the hair's colour: decide whether you like it;
+  - take a helmet off and put it on while transformed: still gold;
+  - **save while transformed, disable SaiyanMeitou, load:** the hair must have the original colour. If it is golden, do not merge;
+  - load the same save with the mod: golden, then normal at the end.
+- [ ] If everything holds, merge and commit. Otherwise delete the branch and write here what went wrong.
+
+## Release
+
+- [ ] Check determinism as in stage 3.4.
+- [ ] Update the README, raise `version` in `mod/meitou.json` and follow "Release an update" in the README.
+
 ## Out of scope
 
-A second form, unlocking by kills, sounds, particles and golden hair. For the hair I found no ready-made function in Meitou: it needs a separate trial first.
+A second form, particles, the Great Ape and the tail as a weak point. For the last two Meitou offers no full moon a mod can read, no ready-made way to change a character's body, and Saiyan Race's tail is not a separate body part.
