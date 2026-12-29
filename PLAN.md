@@ -1129,8 +1129,8 @@ Where you wrote `if (!IsSaiyan(who)) continue;`, write `if (RaceOf(who) is not {
 
 ### 11.1 Add the files
 
-- [ ] Put `power-up.wav` and `power-down.wav` in `mod/`: 16-bit PCM, 20 seconds at most.
-- [ ] In `SaiyanMeitou.csproj`, add `mod/*.wav` to `ModFile`, so that the build copies them and the CI puts them in the zip.
+- [x] Put `power-up.wav` and `power-down.wav` in `mod/`: 16-bit PCM, 20 seconds at most.
+- [x] In `SaiyanMeitou.csproj`, add `mod/*.wav` to `ModFile`, so that the build copies them and the CI puts them in the zip.
 
 ```xml
 <ModFile Include="$(TargetPath);mod/SaiyanMeitou.mod;mod/meitou.json;mod/*.wav" />
@@ -1140,7 +1140,7 @@ The repository and the Workshop page are public: use sounds you made or that hav
 
 ### 11.2 Play them
 
-- [ ] Pass a function that plays a sound to `SaiyanSystem`, and call it in the two places.
+- [x] Pass a function that plays a sound to `SaiyanSystem`, and call it in the two places.
 
 `c.PostSound(name, id)` plays a sound where the character is. A name ending in `.wav` is a file in your mod's folder. It can be called from any thread and does not change the world.
 
@@ -1160,7 +1160,7 @@ The lambda is needed because `PostSound` has optional parameters, so it cannot b
 ### 11.3 Check
 
 - [ ] In game: both sounds play, they get quieter from afar, the effects slider changes them, and loading a save made while transformed does not repeat the first one.
-- [ ] Commit.
+- [x] Commit.
 
 ## Stage 12: golden hair (trial first)
 

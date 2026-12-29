@@ -6,7 +6,8 @@ using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
-sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, Action<string> log) : IWorldReady, ICharacterDeathObserver
+sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired,
+    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver
 {
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
@@ -67,6 +68,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (next < 0 || next > forms.Count) continue;
             if (command.Step > 0 && !MayRise(world, command.Who, race, next)) continue;
             ChangeForm(world, command.Who, form, next);
+            play(command.Step > 0 ? "power-up.wav" : "power-down.wav", command.Who);
         }
     }
 
@@ -119,6 +121,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             AddPoint(world, tuple.Id, Mastery);
             tired.Apply(world, tuple.Id, 180 / World.SecondsPerGameHour);
             SayProgress(world, tuple.Id, tuple.Form);
+            play("power-down.wav", tuple.Id);
         }
 
 

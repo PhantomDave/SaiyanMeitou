@@ -2,10 +2,18 @@
 
 A Super Saiyan transformation for [MeitouClient](https://github.com/VlcekM/MeitouClient), the open reimplementation of the Kenshi engine. It is a companion to [Saiyan Race](https://www.nexusmods.com/kenshi/mods/247) by Selphadur, which it needs and does not include or change.
 
-Select your Saiyans and press `U` (rebindable in the game's controls):
+Select your Saiyans: `U` goes up one form, `Shift+U` goes down one (both rebindable in the game's controls).
 
-- **Super Saiyan**, 90 seconds: +25% strength, martial arts and run speed, with a golden aura.
-- **Exhausted**, the next 180 seconds: hunger runs twice as fast and they cannot transform again.
+- **Super Saiyan**: +25% strength, martial arts and run speed, hunger x1.5. Unlocked by 10 killing blows, 5 for a hybrid.
+- **Super Saiyan 2**: +50% strength and martial arts, +25% run speed, hunger x2.5. Unlocked at level 5.
+- **Exhausted**, 180 seconds after returning to base: hunger runs twice as fast and they cannot transform again. Stepping down from Super Saiyan 2 to Super Saiyan costs half of the time left instead.
+- **Levels**: every 10 kills or completed transformations give a level. A form lasts 90 seconds at first and up to 10 minutes.
+- **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours.
+- **Zenkai**: a Saiyan who recovers from a coma gains some strength, toughness and martial arts, at most once every 24 game hours. Pure Saiyans gain more.
+
+The stats window shows kills, level and what is locked, unlocked or permanent, under "Saiyan".
+
+Version 0.1.0 has only the first form, for 90 seconds and without unlocking. The rest comes with the next release.
 
 It works for pure and hybrid Saiyans of your own squad, in single player.
 
@@ -35,19 +43,11 @@ dotnet build
 
 ## Next steps
 
-Planned for the next version, in this order. [PLAN.md](PLAN.md) has the steps, from stage 5 on:
-
-1. **Super Saiyan 2** and a key to step down: `U` goes up one form, `Shift+U` goes down one. Stepping down to Super Saiyan halves the time left; returning to base exhausts.
-2. **Unlocking by kills**: a Saiyan earns the transformation by fighting, and the count is kept in your saves. The stats window shows what is locked, unlocked or permanent.
-3. **Levels and permanent forms**: kills and transformations make each form last longer, up to 10 minutes. A form becomes permanent with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours.
-4. **Zenkai**: a Saiyan who recovers from a coma comes back a little stronger, at most once a day.
-5. **Different values** for pure and hybrid Saiyans: hybrids unlock sooner, pure Saiyans gain more from a Zenkai.
-6. **Sounds** when changing form.
-7. **Golden hair** while transformed, if a trial in game goes well.
+**Golden hair** while transformed, if a trial in game goes well. See stage 12 of [PLAN.md](PLAN.md).
 
 ## AI disclosure
 
-The documentation and preview image were made with AI. The code was written by me with AI assistance.
+The documentation, preview image and sounds were made with AI. The code was written by me with AI assistance.
 
 ## License
 
