@@ -1,4 +1,4 @@
-# Ogni push compila la mod. Un tag vX.Y.Z crea anche la release con lo zip pronto da installare.
+# Every push builds the mod. A vX.Y.Z tag also creates the release with the ready-to-install zip.
 name: release
 
 on:
@@ -19,22 +19,22 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
-      - name: Il tag deve coincidere con la versione in meitou.json
+      - name: Tag must match the version in meitou.json
         if: github.ref_type == 'tag'
         run: |
           version=$(jq -er .version mod/meitou.json)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::Tag $GITHUB_REF_NAME, ma mod/meitou.json dice $version"; exit 1; }
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::Tag $GITHUB_REF_NAME, but mod/meitou.json says $version"; exit 1; }
 
-      - name: Compila
-        run: dotnet build -c Release -p:KenshiMods=
+      - name: Build
+        run: dotnet build -c Release
 
-      - name: Crea lo zip
+      - name: Create the zip
         working-directory: dist
         run: |
           for f in SaiyanMeitou.dll SaiyanMeitou.mod meitou.json; do test -s "SaiyanMeitou/$f"; done
           zip -r SaiyanMeitou.zip SaiyanMeitou
 
-      - name: Pubblica la release
+      - name: Publish the release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}

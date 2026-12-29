@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "gameVersion": "v0.57.0",
+  "mods": [
+    {
+      "id": "saiyan.meitou",
+      "version": "0.1.0",
+      "name": "SaiyanMeitou"
+    }
+  ]
+}

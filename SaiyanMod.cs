@@ -32,14 +32,14 @@ public sealed class SaiyanMod : IMod
             ],
         });
 
-        var tired = c.AddStatusEffect(new StatusEffect("saiyan.meitou.tired", "Sfinito")
+        var tired = c.AddStatusEffect(new StatusEffect("saiyan.meitou.tired", "Exhausted")
         {
             Tone = StatusEffectTone.Bad,
             Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.HungerRate), ModifierOp.Multiply, 2f)],
         });
 
 
-        c.AddKeyAction("transform", "Trasformazione Saiyan", k =>
+        c.AddKeyAction("transform", "Saiyan Transformation", k =>
         {
             foreach (var id in k.Selected)
                 k.Enqueue(new TransformCommand(id) { Tick = k.Tick });

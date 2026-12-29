@@ -49,24 +49,24 @@ sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEff
         var still = new List<CharacterId>();
         foreach (var id in _active)
         {
-            // uscito dal mondo: lo dimentichi
+            // left the world: forget it
             if (!world.Characters.TryResolveNext(id, out int slot)) continue;
 
-            // morto: via l'effetto, niente sfinimento
+            // dead: drop the effect, no exhaustion
             if (world.Characters.Cold(slot) is { Medical.Dead: true })
             {
                 super.Remove(world, id);
                 continue;
             }
 
-            // ancora trasformato: resta nell'elenco
+            // still transformed: stays in the list
             if (super.On(world, id) is not null)
             {
                 still.Add(id);
                 continue;
             }
 
-            // vivo, ma super è scaduto
+            // alive, but super has run out
             tired.Apply(world, id, 180 / World.SecondsPerGameHour);
         }
 

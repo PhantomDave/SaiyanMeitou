@@ -1,4 +1,5 @@
 bin/
 obj/
 dist/
-prova-save
+# This machine's Kenshi folder, one line.
+kenshi-path.txt

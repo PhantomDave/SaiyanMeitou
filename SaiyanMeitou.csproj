@@ -4,25 +4,28 @@
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- La stessa versione del Meitou installato. -->
+    <!-- Same version as the installed Meitou. -->
     <MeitouVersion>0.57.0</MeitouVersion>
-    <!-- Cartella "mods" di Kenshi, letta anche da Meitou: ogni build riuscita copia la mod lì. Per saltarla: dotnet build -p:KenshiMods= -->
-    <KenshiMods>/home/dave/Mount/GameSpace/SteamLibrary/steamapps/common/Kenshi/mods</KenshiMods>
+    <!-- Kenshi folder, from $KENSHI_PATH or kenshi-path.txt (one line, not in git). When set, every successful build copies the mod
+         into its "mods" folder, which Meitou reads too. To skip the copy: dotnet build -p:KenshiMods= -->
+    <KenshiPath>$(KENSHI_PATH)</KenshiPath>
+    <KenshiPath Condition="'$(KenshiPath)' == '' and Exists('$(MSBuildProjectDirectory)/kenshi-path.txt')">$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/kenshi-path.txt').Trim())</KenshiPath>
+    <KenshiMods Condition="'$(KenshiPath)' != ''">$(KenshiPath)/mods</KenshiMods>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Meitou.References" Version="$(MeitouVersion)" />
   </ItemGroup>
 
-  <!-- dist/SaiyanMeitou è la cartella pronta da copiare in mods/. -->
+  <!-- dist/SaiyanMeitou is the folder ready to copy into mods/. -->
   <Target Name="PackMod" AfterTargets="Build">
     <ItemGroup>
       <ModFile Include="$(TargetPath);mod/SaiyanMeitou.mod;mod/meitou.json" />
     </ItemGroup>
     <Copy SourceFiles="@(ModFile)" DestinationFolder="dist/SaiyanMeitou" />
     <Copy SourceFiles="@(ModFile)" DestinationFolder="$(KenshiMods)/SaiyanMeitou" Condition="Exists('$(KenshiMods)')" />
-    <Message Text="Mod copiata in $(KenshiMods)/SaiyanMeitou" Importance="high" Condition="Exists('$(KenshiMods)')" />
-    <Warning Text="Mod non copiata: $(KenshiMods) non esiste (disco non montato?)" Condition="'$(KenshiMods)' != '' and !Exists('$(KenshiMods)')" />
+    <Message Text="Mod copied to $(KenshiMods)/SaiyanMeitou" Importance="high" Condition="Exists('$(KenshiMods)')" />
+    <Warning Text="Mod not copied: $(KenshiMods) does not exist (drive not mounted?)" Condition="'$(KenshiMods)' != '' and !Exists('$(KenshiMods)')" />
   </Target>
 
 </Project>
