@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- La stessa versione del Meitou installato. -->
+    <MeitouVersion>0.57.0</MeitouVersion>
+    <!-- Cartella "mods" di Kenshi, letta anche da Meitou: ogni build riuscita copia la mod lì. Per saltarla: dotnet build -p:KenshiMods= -->
+    <KenshiMods>/home/dave/Mount/GameSpace/SteamLibrary/steamapps/common/Kenshi/mods</KenshiMods>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Meitou.References" Version="$(MeitouVersion)" />
+  </ItemGroup>
+
+  <!-- dist/SaiyanMeitou è la cartella pronta da copiare in mods/. -->
+  <Target Name="PackMod" AfterTargets="Build">
+    <ItemGroup>
+      <ModFile Include="$(TargetPath);mod/SaiyanMeitou.mod;mod/meitou.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModFile)" DestinationFolder="dist/SaiyanMeitou" />
+    <Copy SourceFiles="@(ModFile)" DestinationFolder="$(KenshiMods)/SaiyanMeitou" Condition="Exists('$(KenshiMods)')" />
+    <Message Text="Mod copiata in $(KenshiMods)/SaiyanMeitou" Importance="high" Condition="Exists('$(KenshiMods)')" />
+    <Warning Text="Mod non copiata: $(KenshiMods) non esiste (disco non montato?)" Condition="'$(KenshiMods)' != '' and !Exists('$(KenshiMods)')" />
+  </Target>
+
+</Project>

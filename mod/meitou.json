@@ -1,0 +1,7 @@
+{
+  "id": "saiyan.meitou",
+  "version": "0.1.0",
+  "apiVersion": 2,
+  "assemblies": ["SaiyanMeitou.dll"],
+  "entry": "SaiyanMeitou.SaiyanMod"
+}
