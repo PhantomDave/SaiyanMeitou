@@ -13,12 +13,12 @@
 - Default key `U`: Meitou 0.57.0 does not use it. It can be changed in the game's controls.
 - Single player. Multiplayer would also need `RegisterCommand` (`apiVersion` 9).
 
-| Value                             | Initial                              |
-| --------------------------------- | ------------------------------------ |
-| Strength, martial arts, run speed | +25%                                 |
-| Duration                          | 90 s of play at 1x speed             |
-| Exhaustion                        | 180 s, hunger x2, no transformation  |
-| Aura                              | rgb (1, 0.8, 0.2), strength 0.5      |
+| Value                             | Initial                             |
+| --------------------------------- | ----------------------------------- |
+| Strength, martial arts, run speed | +25%                                |
+| Duration                          | 90 s of play at 1x speed            |
+| Exhaustion                        | 180 s, hunger x2, no transformation |
+| Aura                              | rgb (1, 0.8, 0.2), strength 0.5     |
 
 ### The next version
 
@@ -27,33 +27,33 @@ Decided:
 - `U` goes up one form: base, Super Saiyan, Super Saiyan 2. `Shift+U` goes down one form at a time.
 - Kills and completed transformations raise a level. The level makes a form last longer, up to 10 minutes.
 - A form becomes permanent only with **both** enough kills and enough time spent in that form: 120 kills and 2 hours for Super Saiyan, 300 kills and 4 hours for Super Saiyan 2.
-- Stepping down on purpose exhausts, otherwise it would be a way around the exhaustion.
+- "Exhausted" and a form are never on together. Stepping down from Super Saiyan 2 to Super Saiyan costs half of the time left. Exhaustion comes only on returning to base, by key or because the time ran out.
 
 The kills and hours for permanent forms are agreed. Everything else in these tables is a guess to confirm by playing:
 
-| Value                         | Super Saiyan                      | Super Saiyan 2                    |
-| ----------------------------- | --------------------------------- | --------------------------------- |
-| Strength, martial arts        | +25%                              | +50%                              |
-| Run speed                     | +25%                              | +25%                              |
-| Hunger while transformed      | x1.5                              | x2.5                              |
-| Unlocked by                   | 10 kills (pure), 5 kills (hybrid) | level 5                           |
-| Lasts                         | 90 s, +60 s for each level        | 90 s, +60 s for each level past 5 |
-| Lasts at most                 | 600 s (level 9)                   | 600 s (level 14)                  |
-| Permanent with                | 120 kills **and** 2 h in the form | 300 kills **and** 4 h in the form |
+| Value                    | Super Saiyan                      | Super Saiyan 2                    |
+| ------------------------ | --------------------------------- | --------------------------------- |
+| Strength, martial arts   | +25%                              | +50%                              |
+| Run speed                | +25%                              | +25%                              |
+| Hunger while transformed | x1.5                              | x2.5                              |
+| Unlocked by              | 10 kills (pure), 5 kills (hybrid) | level 5                           |
+| Lasts                    | 90 s, +60 s for each level        | 90 s, +60 s for each level past 5 |
+| Lasts at most            | 600 s (level 9)                   | 600 s (level 14)                  |
+| Permanent with           | 120 kills **and** 2 h in the form | 300 kills **and** 4 h in the form |
 
-| Value               | Initial                                                                      |
-| ------------------- | ---------------------------------------------------------------------------- |
-| Level               | (kills + completed transformations) / 10, one level for both forms           |
-| Exhaustion          | 180 s whenever a form runs out or you step down, also from 2 to 1            |
-| While exhausted     | you cannot go up; you can go down, which restarts the 180 s                  |
-| Changing form       | keeps the share of time left: half of one form becomes half of the other     |
-| Hours               | of play at 1x speed: 3600 seconds of simulation, not hours of Kenshi's clock |
-| Kills               | the character's total, in any form or in none; the same number for both forms |
-| Zenkai              | 2 XP (pure) or 1 XP (hybrid) to 3 stats, at most once every 24 game hours    |
+| Value           | Initial                                                                       |
+| --------------- | ----------------------------------------------------------------------------- |
+| Level           | (kills + completed transformations) / 10, one level for both forms            |
+| Exhaustion      | 180 s on returning to base: the form ran out, or you stepped down to it |
+| While exhausted | you cannot go up |
+| Changing form   | up keeps the share of time left: half of one form becomes half of the other. Down from 2 to 1 halves it |
+| Hours           | of play at 1x speed: 3600 seconds of simulation, not hours of Kenshi's clock  |
+| Kills           | the character's total, in any form or in none; the same number for both forms |
+| Zenkai          | 2 XP (pure) or 1 XP (hybrid) to 3 stats, at most once every 24 game hours     |
 
 Why these rules hold together:
 
-- **No free refill.** Going up keeps the share of time left, and every step down blocks going up for 180 seconds. So neither `U` just before the end nor `Shift+U` then `U` resets the timer.
+- **No free refill.** Going up keeps the share of time left and stepping down halves it, so alternating `U` and `Shift+U` only loses time. Returning to base blocks going up for 180 seconds. A permanent Super Saiyan reached by stepping down is timed, see stage 8.5.
 - **No way around the requirements.** The level stops at 10 minutes, so it never makes a form permanent in practice.
 - **Permanent is not free.** The form's hunger multiplies the race's own 1.75.
 - **Standing still while transformed does count as time.** Goku and Gohan mastered Super Saiyan by living in it, and the kills cannot be had by waiting. If it turns out too easy, count a second only when `world.Characters.Cold(slot)?.InCombat` is true: it is one more condition in stage 8.4.
@@ -61,12 +61,12 @@ Why these rules hold together:
 
 **How long it takes in real life**, without pauses:
 
-| Reaching                                    | 1x    | 2x    | 5x     |
-| ------------------------------------------- | ----- | ----- | ------ |
-| Super Saiyan, transforming again at once    | 3 h   | 1.5 h | 35 min |
-| Super Saiyan 2 after that, same way         | 5.2 h | 2.6 h | 1 h    |
-| Super Saiyan, transformed a third of the time | 6 h | 3 h   | 1.2 h  |
-| Super Saiyan 2 after that, same way         | 12 h  | 6 h   | 2.4 h  |
+| Reaching                                      | 1x    | 2x    | 5x     |
+| --------------------------------------------- | ----- | ----- | ------ |
+| Super Saiyan, transforming again at once      | 3 h   | 1.5 h | 35 min |
+| Super Saiyan 2 after that, same way           | 5.2 h | 2.6 h | 1 h    |
+| Super Saiyan, transformed a third of the time | 6 h   | 3 h   | 1.2 h  |
+| Super Saiyan 2 after that, same way           | 12 h  | 6 h   | 2.4 h  |
 
 The first two rows are the minimum: about 20 and 24 transformations, each followed by 180 seconds of exhaustion, with the kills coming in evenly. The last two are closer to normal play. All rows assume that the kills keep up, and that is the open question: at 1x, a third of the time transformed means about 20 killing blows an hour by the same character. If you make fewer, the kills decide how long it takes, not the hours.
 
@@ -81,15 +81,15 @@ The first two rows are the minimum: about 20 and 24 transformations, each follow
 
 ## Files
 
-| File                  | Content                                                              |
-| --------------------- | -------------------------------------------------------------------- |
-| `SaiyanMod.cs`        | `IMod`: registers effects, system, key and aura                      |
-| `TransformCommand.cs` | the command the key queues (stage 2)                                 |
-| `SaiyanSystem.cs`     | recognises Saiyans, validates, transforms, exhausts (stages 1-3)     |
-| `mod/`                | `meitou.json` and the `.mod` with no records                         |
-| `SaiyanRace.cs`       | the values that differ between pure and hybrid (stage 10)            |
-| `mod/*.wav`           | the two sounds (stage 11)                                            |
-| `test.sh`             | starts Meitou on `test-save` with only the mods of `test-mods.cfg`   |
+| File                  | Content                                                            |
+| --------------------- | ------------------------------------------------------------------ |
+| `SaiyanMod.cs`        | `IMod`: registers effects, system, key and aura                    |
+| `TransformCommand.cs` | the command the key queues (stage 2)                               |
+| `SaiyanSystem.cs`     | recognises Saiyans, validates, transforms, exhausts (stages 1-3)   |
+| `mod/`                | `meitou.json` and the `.mod` with no records                       |
+| `SaiyanRace.cs`       | the values that differ between pure and hybrid (stage 10)          |
+| `mod/*.wav`           | the two sounds (stage 11)                                          |
+| `test.sh`             | starts Meitou on `test-save` with only the mods of `test-mods.cfg` |
 
 ---
 
@@ -115,14 +115,14 @@ The first two rows are the minimum: about 20 and 24 transformations, each follow
 
 The game has two threads that matter to you, and each of your methods runs on only one of them.
 
-| Your code                 | When                                       | Thread     | May it change the world? |
-| ------------------------- | ------------------------------------------ | ---------- | ------------------------ |
-| `Initialize`              | once at startup, before any world exists   | startup    | no, it only registers    |
-| `Ready`                   | once per game, before the first tick       | simulation | yes                      |
-| `Inputs`                  | at the start of every tick (30/s at 1x)    | simulation | yes                      |
-| `SlowWorld`               | at the end of every tick, despite the name | simulation | yes                      |
-| `AddKeyAction` callback   | on every key press                         | interface  | no: it queues a command  |
-| `AddFrame` callback       | on every drawn frame                       | interface  | no: it reads and draws   |
+| Your code               | When                                       | Thread     | May it change the world? |
+| ----------------------- | ------------------------------------------ | ---------- | ------------------------ |
+| `Initialize`            | once at startup, before any world exists   | startup    | no, it only registers    |
+| `Ready`                 | once per game, before the first tick       | simulation | yes                      |
+| `Inputs`                | at the start of every tick (30/s at 1x)    | simulation | yes                      |
+| `SlowWorld`             | at the end of every tick, despite the name | simulation | yes                      |
+| `AddKeyAction` callback | on every key press                         | interface  | no: it queues a command  |
+| `AddFrame` callback     | on every drawn frame                       | interface  | no: it reads and draws   |
 
 `Inputs` and `SlowWorld` are methods of `ITickSystem`, with an empty default body. `IWorldReady` inherits from `ITickSystem`, so `SaiyanSystem` already has them: just declare them `public` with the exact signature. With a wrong signature the code still compiles, but nobody calls them.
 
@@ -304,11 +304,11 @@ public void SlowWorld(World world)
 }
 ```
 
-| Case                                | What to do                                                       |
-| ----------------------------------- | ---------------------------------------------------------------- |
-| dead (`Medical.Dead`)               | `super.Remove(world, id)` and leave the list, no `tired`         |
-| alive, `super.On(world, id)` is null | apply `tired` and leave the list                                |
-| alive, still has `super`            | stays                                                            |
+| Case                                 | What to do                                               |
+| ------------------------------------ | -------------------------------------------------------- |
+| dead (`Medical.Dead`)                | `super.Remove(world, id)` and leave the list, no `tired` |
+| alive, `super.On(world, id)` is null | apply `tired` and leave the list                         |
+| alive, still has `super`             | stays                                                    |
 
 Check for death first. `Remove` takes off the effect and its bonuses at once, and returns `false` if the character did not have it.
 
@@ -464,7 +464,7 @@ Put it in the branch that already logs the squad's Saiyans. The next stages only
 
 ### 5.3 Count
 
-- [ ] In `SlowWorld`, in the case where `super` has run out, add one. The exhaustion goes back to a fixed 180 seconds: the shorter one of the earlier plan is replaced by the longer transformations of stage 8.
+- [x] In `SlowWorld`, in the case where `super` has run out, add one. The exhaustion goes back to a fixed 180 seconds: the shorter one of the earlier plan is replaced by the longer transformations of stage 8.
 
 ```csharp
 Set(world, id, Mastery, Get(world, id, Mastery) + 1);
@@ -475,8 +475,8 @@ Dying while transformed does not count, because that case comes first and leaves
 
 ### 5.4 Check
 
-- [ ] In game, with a temporary `log` of the count next to the `Set`: complete two transformations with a save and a load in between, and save and load once more before a third. The log says 1, 2, 3.
-- [ ] Commit.
+- [x] In game, with a temporary `log` of the count next to the `Set`: complete two transformations with a save and a load in between, and save and load once more before a third. The log says 1, 2, 3.
+- [x] Commit.
 
 ## Stage 6: Super Saiyan 2 and the key to step down
 
@@ -484,7 +484,7 @@ Dying while transformed does not count, because that case comes first and leaves
 
 ### 6.1 Two effects in a list
 
-- [ ] In `Initialize`, build the two forms with a local function and pass the array to `SaiyanSystem` in place of `super`.
+- [x] In `Initialize`, build the two forms with a local function and pass the array to `SaiyanSystem` in place of `super`.
 
 The place in the array is the form: `forms[0]` is form 1. Form 0 is the base, with no effect. Keep the first id as it is, because it is in your players' saves.
 
@@ -512,13 +512,13 @@ A character has at most one of the two at a time. In `SaiyanSystem` the paramete
 
 ### 6.2 Two keys, one command
 
-- [ ] Give the command a direction.
+- [x] Give the command a direction.
 
 ```csharp
 sealed record TransformCommand(CharacterId Who, int Step) : SimCommand; // +1 up, -1 down
 ```
 
-- [ ] Register the two actions.
+- [x] Register the two actions.
 
 ```csharp
 void AddStep(string name, string label, int step, Binding key) => c.AddKeyAction(name, label, k =>
@@ -536,7 +536,7 @@ AddStep("transform-down", "Saiyan Transformation: down", -1, Binding.Of(Key.U).W
 
 ### 6.3 Remember the form too
 
-- [ ] Change `_active` to hold the form with the id. You need it to know which effect ran out, and the aura can use it.
+- [x] Change `_active` to hold the form with the id. You need it to know which effect ran out, and the aura can use it.
 
 ```csharp
 volatile (CharacterId Id, int Form)[] _active = [];
@@ -550,13 +550,13 @@ int FormOn(CharacterStats stats)
 }
 ```
 
-- [ ] In `Ready`, `super.On(stats) is not null` becomes `FormOn(stats) is > 0 and var form`, and you add `(id, form)`.
-- [ ] In `SlowWorld`, the loop becomes `foreach (var (id, form) in _active)`, and `super` becomes `forms[form - 1]`. The three cases stay the same.
-- [ ] In `AddFrame`, loop over `var (id, form)` and use `strength: 0.5f * form`, so the second form glows more.
+- [x] In `Ready`, `super.On(stats) is not null` becomes `FormOn(stats) is > 0 and var form`, and you add `(id, form)`.
+- [x] In `SlowWorld`, the loop becomes `foreach (var (id, form) in _active)`, and `super` becomes `forms[form - 1]`. The three cases stay the same.
+- [x] In `AddFrame`, loop over `var (id, form)` and use `strength: 0.5f * form`, so the second form glows more.
 
 ### 6.4 Change form
 
-- [ ] In `Inputs`, replace the last check and the `Apply` with this. Read `Stats: { } stats` in the pattern that already reads `Race`.
+- [x] In `Inputs`, replace the last check and the `Apply` with this. Read `Stats: { } stats` in the pattern that already reads `Race`.
 
 ```csharp
 int form = FormOn(stats), next = form + command.Step;
@@ -566,7 +566,7 @@ if (command.Step > 0 && tired.On(world, command.Who) is not null) continue; // e
 ChangeForm(world, command.Who, form, next);
 ```
 
-- [ ] Add `ChangeForm`, the only place where a form starts or is left by key.
+- [x] Add `ChangeForm`, the only place where a form starts or is left by key.
 
 ```csharp
 static double SecondsOf(World world, CharacterId id, int form) => 90; // stage 8 makes it grow
@@ -579,7 +579,8 @@ void ChangeForm(World world, CharacterId id, int form, int next)
         var old = forms[form - 1].On(world, id)!.Value;
         double total = SecondsOf(world, id, form);
         if (!old.Forever && double.IsFinite(total))
-            left = Math.Clamp(old.TicksLeft * world.TickSeconds / total, 0.01, 1);
+            left = Math.Min(1, old.TicksLeft * world.TickSeconds / total);
+        if (next < form) left /= 2; // stepping down costs half of the time left
         forms[form - 1].Remove(world, id);
     }
 
@@ -589,23 +590,24 @@ void ChangeForm(World world, CharacterId id, int form, int next)
         forms[next - 1].Apply(world, id, SecondsOf(world, id, next) * left / World.SecondsPerGameHour);
         _active = [.. _active, (id, next)];
     }
-    if (next < form) tired.Apply(world, id, 180 / World.SecondsPerGameHour);
+    if (next == 0) tired.Apply(world, id, 180 / World.SecondsPerGameHour);
 }
 ```
 
 - **`On(...)`** returns the running effect: `TicksLeft` is its time left in ticks, and `Forever` says it has no end.
 - **`world.TickSeconds`** is how long a tick lasts, so the product is in seconds.
-- **`Clamp` at 0.01:** `Apply` throws if the duration is 0.
+- **No minimum for `left`:** a running effect has at least one tick left, so the duration is never 0. A minimum of 1% would let you hold a form forever by alternating the keys.
 - **`Forever` and `IsFinite`** are for the permanent forms of stage 8. Without them the division by an infinite total would give 0.
-- **`tired` twice:** applying an effect that is already there restarts its time.
+- **`next == 0`:** only the return to base exhausts, so a bonus and "Exhausted" are never on together.
 
 ### 6.5 Check
 
 - [ ] In game:
   - `U`, `U`: "Super Saiyan", then "Super Saiyan 2" with a stronger glow; a third `U` does nothing;
   - `U` after 60 seconds: the second form lasts about 30 seconds, not 90;
-  - `Shift+U` from the second form: back to the first, with "Exhausted"; it never goes up by mistake;
-  - `U` while exhausted: nothing; `Shift+U` again: base, and the 180 seconds restart;
+  - `Shift+U` from the second form: back to the first with half of the time left and without "Exhausted"; it never goes up by mistake;
+  - `U` again: the second form with that same halved time, not a full one;
+  - `Shift+U` from the first form: base and "Exhausted"; then `U` does nothing for 180 seconds;
   - a form that runs out: base and "Exhausted", also from the second form;
   - save and load in the second form: same form, same time left.
 - [ ] Commit.
@@ -786,14 +788,34 @@ static bool Mastered(World world, CharacterId id, int form)
 
 static double SecondsOf(World world, CharacterId id, int form)
 {
-    if (Mastered(world, id, form)) return double.PositiveInfinity;
-
     int first = form == 1 ? 0 : LevelForSecondForm;
     return Math.Min(600, 90 + 60 * Math.Max(0, LevelOf(world, id) - first));
 }
 ```
 
-`Apply` accepts `double.PositiveInfinity`: the effect then has no timer and stays until `Remove`. Meitou saves it like the others. `ChangeForm` already handles it.
+- [ ] In `ChangeForm`, make the new form permanent when it is mastered. The first part and the `Apply` become:
+
+```csharp
+double left = 1; // share of its time the old form still had
+bool timed = false; // the old form was running out
+if (form > 0)
+{
+    var old = forms[form - 1].On(world, id)!.Value;
+    timed = !old.Forever;
+    if (timed) left = Math.Min(1, old.TicksLeft * world.TickSeconds / SecondsOf(world, id, form));
+    if (next < form) left /= 2; // stepping down costs half of the time left
+    forms[form - 1].Remove(world, id);
+}
+
+// inside if (next > 0), in place of the old Apply
+bool forever = Mastered(world, id, next) && (next > form || !timed);
+double seconds = forever ? double.PositiveInfinity : SecondsOf(world, id, next) * left;
+forms[next - 1].Apply(world, id, seconds / World.SecondsPerGameHour);
+```
+
+`Apply` accepts `double.PositiveInfinity`: the effect then has no timer and stays until `Remove`. Meitou saves it like the others.
+
+**Why `next > form || !timed`:** without it, a permanent Super Saiyan could step down from Super Saiyan 2 just before its end and go up again with a full timer. With it, stepping down from a timed Super Saiyan 2 gives a timed Super Saiyan with half of the time left. To have the permanent one again, return to base, wait out the exhaustion and press `U`. The effect's own timer is the only thing to remember, so it also holds after a save and a load.
 
 Reaching the goal while transformed does not change the timer that is running. The next transformation is the permanent one.
 
@@ -810,7 +832,7 @@ string? refusal =
 
 ### 8.7 Show the progress
 
-- [ ] Say where the Saiyan stands every time they leave a form: in `ChangeForm`, in the `if (next < form)`, and in `SlowWorld`, where the form has run out. Both times after `tired.Apply`.
+- [ ] Say where the Saiyan stands every time they leave a form: at the end of `ChangeForm`, with `if (next < form) SayProgress(world, id, form);`, and in `SlowWorld`, after `tired.Apply`, where the form has run out.
 
 ```csharp
 static void SayProgress(World world, CharacterId id, int form)
@@ -835,6 +857,7 @@ static void SayProgress(World world, CharacterId id, int form)
   - from level 5: the second form opens, and its time is counted apart from the first;
   - with both requirements: Super Saiyan has no timer; it survives a save and a load; `Shift+U` ends it, with "Exhausted";
   - from permanent Super Saiyan, let the second form run out: base and "Exhausted";
+  - from permanent Super Saiyan, `U`, then `Shift+U` near the end: Super Saiyan has a short timer, and `U` does not give a full second form;
   - save and load halfway to a goal: minutes and kills stay.
 - [ ] Play a while with a permanent form and watch the food: if hunger is not a real price, raise the two multipliers of 6.1.
 - [ ] Put all the numbers back, then commit.

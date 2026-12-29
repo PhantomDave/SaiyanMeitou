@@ -37,7 +37,7 @@ dotnet build
 
 Planned for the next version, in this order. [PLAN.md](PLAN.md) has the steps, from stage 5 on:
 
-1. **Super Saiyan 2** and a key to step down: `U` goes up one form, `Shift+U` goes down one. Stepping down also exhausts.
+1. **Super Saiyan 2** and a key to step down: `U` goes up one form, `Shift+U` goes down one. Stepping down to Super Saiyan halves the time left; returning to base exhausts.
 2. **Unlocking by kills**: a Saiyan earns the transformation by fighting, and the count is kept in your saves.
 3. **Levels and permanent forms**: kills and transformations make each form last longer, up to 10 minutes. A form becomes permanent with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours.
 4. **Zenkai**: a Saiyan who recovers from a coma comes back a little stronger, at most once a day.
