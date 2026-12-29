@@ -637,7 +637,7 @@ void ChangeForm(World world, CharacterId id, int form, int next)
 
 **Result:** a Saiyan can transform only after 10 kills. Before that, `U` only says how many are missing. The stats window shows what is locked and what is not.
 
-**What counts as a kill:** the killing blow, from a melee weapon, a bolt or an execution. In Kenshi most enemies are knocked out and then bleed to death, and Meitou names no killer for those. So 10 kills take longer than 10 fights won: keep this in mind when you tune the number.
+**What counts as a kill:** a killing blow, from a melee weapon, fists, a bolt or an execution, or a death from wounds within 24 game hours: then the kill goes to the last Saiyan who hit the victim (7.6). A knock-out is not a kill. A beginner's fists only stun, so they knock out and rarely kill.
 
 Your Saiyans in existing saves start from zero, even if they have already transformed.
 
@@ -664,7 +664,7 @@ public void Died(World world, in CharacterDeath death)
 - **`death.Faction != death.KillerFaction`** leaves out victims of your own faction, otherwise killing your recruits would be the quickest way to unlock. A recruit you dismiss changes faction at once, so killing them afterwards does count: Meitou keeps no trace that they were yours.
 - **`in`** is part of the signature: here the interface forces it, so a mistake does not compile.
 
-Blows land before `SlowWorld`, so the list is empty again when the tick ends and has nothing to save.
+Blows land before `SlowWorld`, so these kills are counted in the same tick and the list has nothing to save.
 
 ### 7.2 Count
 
@@ -784,8 +784,24 @@ if (world.Tick % 30 == 0) ShowStats(world);
   - at the second kill the line shows and `U` works;
   - save and load in between: the count stays;
   - in the stats window, under "Saiyan": at the first kill "Super Saiyan" is 0 with half a bar, at the second it is 1; Mu stays at 0;
-  - the console's `kill` command does not count, because it names no killer.
+  - the console's `kill` command does not count on an enemy no Saiyan has hit.
 - [x] Put it back to 10, then commit.
+
+### 7.6 Count the deaths from wounds
+
+- [x] Remember who wounded each victim, and use it when Meitou names no killer.
+
+In Kenshi most enemies are knocked out and bleed to death later. Meitou reports those deaths with `Blow` false and no killer.
+
+- **`ICombatHitObserver.HitResolved`** is called for every blow or bolt that lands, on the simulation thread. As in `Died`, you may not change the world there: write the pair down and use it in `SlowWorld`.
+- **`world.LastingIds.GetOrGive(id)`** gives a character an id that stays the same after a load. A `CharacterId` does not. `Find` goes the other way.
+- **`world.CharacterTags`** keeps one text per mod on a character. It is saved with the game and stays with that character, so a new one in the same slot starts without it. The mod writes the Saiyan's lasting id and the hour of the blow on the victim.
+- In `Died`, only `DeathSite.Other` with `BloodLoss` or `VitalPart` counts: not hunger, butchering, the rack or being eaten. After 24 game hours the wound no longer counts. Victims of your own faction do not count.
+
+These deaths are reported after `SlowWorld` or before it, depending on the tick, so some are counted one tick later. A save made exactly in between loses that kill.
+
+- [x] Without graphics, on `test-save`: a real fight followed by bleeding to death; two Saiyans, or a Saiyan and Mu, on the same victim; a killing blow by someone else; a blow stopped by armour; a wound 25 hours old; hunger; an own squad member; a save between the wound and the death.
+- [ ] In game: knock an enemy out, leave them to bleed to death: "Kills" goes up by one.
 
 ## Stage 8: the level, and permanent forms
 

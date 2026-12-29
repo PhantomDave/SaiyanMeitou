@@ -2,6 +2,7 @@ using Meitou.Data.Characters;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
+using Meitou.Simulation.Combat;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Population;
 using Meitou.Simulation.Saving;
@@ -9,7 +10,7 @@ using Meitou.Simulation.Saving;
 namespace SaiyanMeitou;
 
 sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, PopulationData data,
-    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver
+    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver
 {
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
@@ -87,6 +88,16 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     public void SlowWorld(World world)
     {
+        // remember on each victim the last Saiyan who wounded it: the tag is saved with the game and goes away with the victim
+        foreach (var (by, victim) in _wounds)
+        {
+            if (!world.Characters.TryResolveNext(by, out int slot) || RaceOf(world.Characters.Cold(slot)) is null) continue;
+
+            string tag = $"{world.LastingIds.GetOrGive(by).Value} {(int)world.GameHours}";
+            if (world.CharacterTags.Get(victim, TagKey) != tag) world.CharacterTags.Set(victim, TagKey, tag);
+        }
+        _wounds.Clear();
+
         foreach (var id in _killers)
         {
             if (!world.Characters.TryResolveNext(id, out int slot) || RaceOf(world.Characters.Cold(slot)) is not { } race) continue;
@@ -313,11 +324,34 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         return Math.Min(1, Math.Min(time, kills));
     }
 
-    // during Died the world may not change: count in SlowWorld, at the end of the same tick
+    const string TagKey = "saiyan.meitou"; // the mod's id
+    const int WoundHours = 24; // a death later than this is no longer the Saiyan's
+
+    // during HitResolved and Died the world may not change: both only write down, SlowWorld does the rest
+    readonly List<(CharacterId By, CharacterId Victim)> _wounds = [];
     readonly List<CharacterId> _killers = [];
+
+    public void HitResolved(World world, in CombatHit hit)
+    {
+        if (hit.VictimWasAlive && hit.Damage.Cut + hit.Damage.Blunt + hit.Damage.Pierce > 0)
+            _wounds.Add((hit.Attacker, hit.Victim));
+    }
+
     public void Died(World world, in CharacterDeath death)
     {
-        if (death.Blow && death.Faction != death.KillerFaction)
-            _killers.Add(death.Killer);
+        if (death.Blow)
+        {
+            if (death.Faction != death.KillerFaction) _killers.Add(death.Killer);
+        }
+        // Meitou names no killer for wounds that kill later
+        else if (death is { Site: DeathSite.Other, Cause: DeathCause.BloodLoss or DeathCause.VitalPart }
+            && WoundedBy(world, death.Victim) is { } by
+            && world.Characters.TryResolveNext(by, out int slot) && world.Characters.Cold(slot)?.Faction != death.Faction)
+            _killers.Add(by);
     }
+
+    static CharacterId? WoundedBy(World world, CharacterId victim) =>
+        world.CharacterTags.Get(victim, TagKey)?.Split(' ') is [var id, var hour]
+        && ulong.TryParse(id, out ulong value) && int.TryParse(hour, out int at) && (int)world.GameHours - at <= WoundHours
+            ? world.LastingIds.Find(new LastingId(value)) : null;
 }

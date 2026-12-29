@@ -4,9 +4,10 @@ A Super Saiyan transformation for [MeitouClient](https://github.com/VlcekM/Meito
 
 Select your Saiyans: `U` goes up one form, `Shift+U` goes down one (both rebindable in the game's controls).
 
-- **Super Saiyan**: +25% strength, martial arts and run speed, hunger x1.5. Unlocked by 10 killing blows, 5 for a hybrid.
+- **Super Saiyan**: +25% strength, martial arts and run speed, hunger x1.5. Unlocked by 10 kills, 5 for a hybrid.
 - **Super Saiyan 2**: +50% strength and martial arts, +25% run speed, hunger x2.5. Unlocked at level 5.
 - **Exhausted**, 180 seconds after returning to base: hunger runs twice as fast and they cannot transform again. Stepping down from Super Saiyan 2 to Super Saiyan costs half of the time left instead.
+- **Kills**: a killing blow counts, and so does an enemy who dies of wounds within 24 game hours of being hit: the last Saiyan who hit them gets the kill. If someone else lands the killing blow, the kill is theirs. Knocking an enemy out is not a kill.
 - **Levels**: every 10 kills or completed transformations give a level. A form lasts 90 seconds at first and up to 10 minutes.
 - **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours. Stepping down to Super Saiyan from a Super Saiyan 2 that is running out gives a timed one: return to base to have the permanent one again.
 - **Zenkai**: a Saiyan who recovers from a coma gains some strength, toughness and martial arts, at most once every 24 game hours. Pure Saiyans gain more.
