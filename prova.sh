@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Avvia Meitou con le sole mod di prova-mods.cfg, su impostazioni, salvataggi e cache separati.
-#   ./prova.sh                      nuova partita con un Saiyan a The Hub
+#   ./prova.sh                      carica prova-save: a The Hub, Mu (Greenlander), un Saiyan puro e un ibrido
 #   ./prova.sh --new-game Wanderer  altre opzioni di Meitou al posto di quelle predefinite
 set -euo pipefail
 
@@ -26,7 +26,8 @@ json.dump(c, open(sys.argv[2], "w", encoding="utf-8"), indent=2, ensure_ascii=Fa
 PY
 fi
 
-[ $# -gt 0 ] || set -- --new-game "Wandering Saiyan - The Hub"
+# Non --new-game: da riga di comando salta l'editor del personaggio, che è chi applica la razza dell'avvio.
+[ $# -gt 0 ] || set -- --load "$here/prova-save"
 cd "$MEITOU_DATA_DIR"
 echo "Log: $(dirname "$game")/log.txt"
 exec "$game" --mods-cfg "$here/prova-mods.cfg" "$@"
