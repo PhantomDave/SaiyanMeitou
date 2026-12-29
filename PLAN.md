@@ -1081,7 +1081,7 @@ In Dragon Ball, Goten and Trunks transform as children: this is where the lower 
 
 ### 10.1 Describe the two races
 
-- [ ] Create `SaiyanRace.cs`.
+- [x] Create `SaiyanRace.cs`.
 
 ```csharp
 sealed record SaiyanRace(int KillsToUnlock, float ZenkaiXp)
@@ -1093,7 +1093,7 @@ sealed record SaiyanRace(int KillsToUnlock, float ZenkaiXp)
 
 ### 10.2 Tie them to the race records
 
-- [ ] In `Initialize`, turn the set of ids into a dictionary and pass it to `SaiyanSystem` in place of `raceIds`.
+- [x] In `Initialize`, turn the set of ids into a dictionary and pass it to `SaiyanSystem` in place of `raceIds`.
 
 Saiyan Race has two race records: `1535099-Saiyan Race.mod`, "Pure Blooded Saiyan", and `1535101-Saiyan Race.mod`, "Saiyan-Human Hybrid".
 
@@ -1107,7 +1107,7 @@ var races = c.Data.OfType(FcsRecordType.Race)
 
 ### 10.3 Use them
 
-- [ ] Replace `IsSaiyan` with `RaceOf`, remove the `KillsToUnlock` constant, and read both values from the race.
+- [x] Replace `IsSaiyan` with `RaceOf`, remove the `KillsToUnlock` constant, and read both values from the race.
 
 ```csharp
 SaiyanRace? RaceOf(CharacterCold? who) =>
@@ -1116,12 +1116,12 @@ SaiyanRace? RaceOf(CharacterCold? who) =>
 
 Where you wrote `if (!IsSaiyan(who)) continue;`, write `if (RaceOf(who) is not { } race) continue;`, then use `race.KillsToUnlock` and `race.ZenkaiXp`. The race check in `Inputs` becomes the same line, and `MayRise` gets `race` as a parameter. In `ShowStats` too, `KillsToUnlock` becomes `race.KillsToUnlock`.
 
-- [ ] In `SaiyanStats`, the first requirement of "Super Saiyan" becomes `"1: 10 kills, 5 for a hybrid"`: the text is the same for every character.
+- [x] In `SaiyanStats`, the first requirement of "Super Saiyan" becomes `"1: 10 kills, 5 for a hybrid"`: the text is the same for every character.
 
 ### 10.4 Check
 
 - [ ] In game, `U` on both Saiyans of `test-save`: one says "0 of 10", the other "0 of 5". After one kill each, the hybrid's bar in the stats window is twice as long.
-- [ ] Commit.
+- [x] Commit.
 
 ## Stage 11: sounds
 

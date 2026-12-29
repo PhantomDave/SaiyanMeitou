@@ -6,7 +6,7 @@ using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
-sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> forms, StatusEffect tired, Action<string> log) : IWorldReady, ICharacterDeathObserver
+sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, Action<string> log) : IWorldReady, ICharacterDeathObserver
 {
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
@@ -14,7 +14,7 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
     const string Mastery = "saiyan transformations";
     const string Kills = "saiyan kills";
     const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai"; // 1 from the coma to the reward, game hour of the last reward
-    const int KillsToUnlock = 10, LevelForSecondForm = 5;
+    const int LevelForSecondForm = 5;
 
     // what each form needs to become permanent
     static readonly (string Name, string TimeKey, int Seconds, int Kills)[] Goals =
@@ -23,8 +23,8 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         ("Super Saiyan 2", "saiyan seconds 2", 4 * 3600, 300),
     ];
 
-    bool IsSaiyan(CharacterCold? who) =>
-        who is { IsPlayer: true, Race: { } race } && raceIds.Contains(race.StringId);
+    SaiyanRace? RaceOf(CharacterCold? who) =>
+        who is { IsPlayer: true, Race: { } race } ? races.GetValueOrDefault(race.StringId) : null;
 
     static int Get(World world, CharacterId id, string key) =>
         world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) ?? 0;
@@ -40,8 +40,8 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         {
             if (world.Characters.Cold(i) is not { } who) continue;
 
-            if (who is { IsPlayer: true, Race: { } race } && raceIds.Contains(race.StringId))
-                log($"Saiyan: {race.StringId}, {who.Name}");
+            if (RaceOf(who) is not null)
+                log($"Saiyan: {who.Race!.StringId}, {who.Name}");
 
             if (who.Stats is { } stats && FormOn(stats) is > 0 and var form)
                 active.Add((world.Characters.IdOf(i), form));
@@ -60,12 +60,12 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         foreach (var command in commands.OfType<TransformCommand>())
         {
             if (!world.Characters.TryResolveNext(command.Who, out int slot)) continue;
-            if (world.Characters.Cold(slot) is not { IsPlayer: true, Race: { } race, Medical.Dead: false, Stats: { } stats }) continue;
+            if (world.Characters.Cold(slot) is not { Medical.Dead: false, Stats: { } stats } who) continue;
+            if (RaceOf(who) is not { } race) continue;
 
-            if (!raceIds.Contains(race.StringId)) continue;
             int form = FormOn(stats), next = form + command.Step;
             if (next < 0 || next > forms.Count) continue;
-            if (command.Step > 0 && !MayRise(world, command.Who, next)) continue;
+            if (command.Step > 0 && !MayRise(world, command.Who, race, next)) continue;
             ChangeForm(world, command.Who, form, next);
         }
     }
@@ -75,10 +75,10 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
     {
         foreach (var id in _killers)
         {
-            if (!world.Characters.TryResolveNext(id, out int slot) || !IsSaiyan(world.Characters.Cold(slot))) continue;
+            if (!world.Characters.TryResolveNext(id, out int slot) || RaceOf(world.Characters.Cold(slot)) is not { } race) continue;
 
             AddPoint(world, id, Kills);
-            if (Get(world, id, Kills) == KillsToUnlock)
+            if (Get(world, id, Kills) == race.KillsToUnlock)
                 world.SystemOf<DialogueSystem>()?.Say(world, id, "This power... I can feel it!");
         }
         _killers.Clear();
@@ -129,7 +129,7 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
     {
         for (int i = 0; i < world.Characters.HighWater; i++)
         {
-            if (world.Characters.Cold(i) is not { Medical: { Dead: false } medical, Stats: { } stats } who || !IsSaiyan(who)) continue;
+            if (world.Characters.Cold(i) is not { Medical: { Dead: false } medical, Stats: { } stats } who || RaceOf(who) is not { } race) continue;
 
             CharacterId id = world.Characters.IdOf(i);
             bool wasInComa = Get(world, id, Coma) == 1;
@@ -146,20 +146,20 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
             if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
             Set(world, id, ZenkaiAt, hour);
 
-            stats.Gain(StatsEnumerated.Strength, 2f);
-            stats.Gain(StatsEnumerated.Toughness, 2f);
-            stats.Gain(StatsEnumerated.MartialArts, 2f);
+            stats.Gain(StatsEnumerated.Strength, race.ZenkaiXp);
+            stats.Gain(StatsEnumerated.Toughness, race.ZenkaiXp);
+            stats.Gain(StatsEnumerated.MartialArts, race.ZenkaiXp);
             world.SystemOf<DialogueSystem>()?.Say(world, id, "I came back stronger!");
         }
     }
 
-    bool MayRise(World world, CharacterId id, int next)
+    bool MayRise(World world, CharacterId id, SaiyanRace race, int next)
     {
         if (tired.On(world, id) is not null) return false;
 
         int kills = Get(world, id, Kills), level = LevelOf(world, id);
         string? refusal =
-            next == 1 && kills < KillsToUnlock ? $"Not strong enough yet: {kills} of {KillsToUnlock} kills." :
+            next == 1 && kills < race.KillsToUnlock ? $"Not strong enough yet: {kills} of {race.KillsToUnlock} kills." :
             next == 2 && level < LevelForSecondForm ? $"I can't go further yet: level {level} of {LevelForSecondForm}." : null;
         if (refusal is null) return true;
 
@@ -238,13 +238,13 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
     {
         for (int i = 0; i < world.Characters.HighWater; i++)
         {
-            if (world.Characters.Cold(i) is not { Stats: { } stats } who || !IsSaiyan(who)) continue;
+            if (world.Characters.Cold(i) is not { Stats: { } stats } who || RaceOf(who) is not { } race) continue;
 
             CharacterId id = world.Characters.IdOf(i);
             int kills = Get(world, id, Kills), level = LevelOf(world, id);
             SaiyanStats.Kills.Set(stats, kills);
             SaiyanStats.Level.Set(stats, (kills + Get(world, id, Mastery)) / 10f);
-            SaiyanStats.SuperSaiyan.Set(stats, kills < KillsToUnlock ? (float)kills / KillsToUnlock : 1 + TowardPermanent(world, id, 1));
+            SaiyanStats.SuperSaiyan.Set(stats, kills < race.KillsToUnlock ? (float)kills / race.KillsToUnlock : 1 + TowardPermanent(world, id, 1));
             SaiyanStats.SuperSaiyan2.Set(stats, level < LevelForSecondForm ? (float)level / LevelForSecondForm : 1 + TowardPermanent(world, id, 2));
         }
     }

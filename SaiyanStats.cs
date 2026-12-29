@@ -13,7 +13,7 @@ static class SaiyanStats
         Kills = Row("kills", "Kills", "Killing blows with a weapon, a bolt or an execution."),
         Level = Row("level", "Saiyan level", "Every level makes a transformation last longer.",
             "10 kills or completed transformations for each level"),
-        SuperSaiyan = Row("ssj", "Super Saiyan", Stages, "1: 10 kills", "2: 120 kills and 2 hours in this form"),
+        SuperSaiyan = Row("ssj", "Super Saiyan", Stages, "1: 10 kills, 5 for a hybrid", "2: 120 kills and 2 hours in this form"),
         SuperSaiyan2 = Row("ssj2", "Super Saiyan 2", Stages, "1: level 5", "2: 300 kills and 4 hours in this form");
 
     public static readonly ModSkill[] All = [Kills, Level, SuperSaiyan, SuperSaiyan2];
