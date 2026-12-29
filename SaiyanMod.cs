@@ -1,3 +1,4 @@
+using System.Numerics;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Game.Host.Input;
@@ -9,6 +10,9 @@ namespace SaiyanMeitou;
 
 public sealed class SaiyanMod : IMod
 {
+
+    volatile SaiyanSystem? _system;
+
     public void Initialize(ModContext c)
     {
         c.Log("Initialized");
@@ -42,6 +46,14 @@ public sealed class SaiyanMod : IMod
         }, Binding.Of(Key.U));
 
 
-        c.AddSystem("saiyan", _ => new SaiyanSystem(ids, super, tired, c.Log), SystemAnchor.End);
+
+        c.AddFrame(_ =>
+        {
+            foreach (var id in _system?.Active ?? [])
+                c.Glow(GlowTarget.Character(id), new Vector3(1f, 0.8f, 0.2f), seconds: 1f, strength: 0.5f);
+        });
+
+
+        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(ids, super, tired, c.Log), SystemAnchor.End);
     }
 }

@@ -60,14 +60,14 @@
 
 Il gioco ha due thread che ti riguardano, e ogni tuo metodo gira su uno solo dei due.
 
-| Codice tuo                      | Quando                                             | Thread      | Può cambiare il mondo? |
-| ------------------------------- | -------------------------------------------------- | ----------- | ---------------------- |
-| `Initialize`                    | una volta all'avvio, prima che esista un mondo     | avvio       | no, registra soltanto  |
-| `Ready`                         | una volta per partita, prima del primo tick        | simulazione | sì                     |
-| `Inputs`                        | all'inizio di ogni tick (30 al secondo a 1x)       | simulazione | sì                     |
-| `SlowWorld`                     | alla fine di ogni tick, nonostante il nome         | simulazione | sì                     |
-| funzione di `AddKeyAction`      | a ogni pressione del tasto                         | interfaccia | no: accoda un comando  |
-| funzione di `AddFrame`          | a ogni fotogramma disegnato                        | interfaccia | no: legge e disegna    |
+| Codice tuo                 | Quando                                         | Thread      | Può cambiare il mondo? |
+| -------------------------- | ---------------------------------------------- | ----------- | ---------------------- |
+| `Initialize`               | una volta all'avvio, prima che esista un mondo | avvio       | no, registra soltanto  |
+| `Ready`                    | una volta per partita, prima del primo tick    | simulazione | sì                     |
+| `Inputs`                   | all'inizio di ogni tick (30 al secondo a 1x)   | simulazione | sì                     |
+| `SlowWorld`                | alla fine di ogni tick, nonostante il nome     | simulazione | sì                     |
+| funzione di `AddKeyAction` | a ogni pressione del tasto                     | interfaccia | no: accoda un comando  |
+| funzione di `AddFrame`     | a ogni fotogramma disegnato                    | interfaccia | no: legge e disegna    |
 
 `Inputs` e `SlowWorld` sono metodi di `ITickSystem`, con corpo vuoto predefinito. `IWorldReady` eredita da `ITickSystem`, quindi `SaiyanSystem` li ha già: basta dichiararli `public` con la firma esatta. Se sbagli la firma compila lo stesso, ma nessuno li chiama.
 
@@ -136,7 +136,7 @@ sealed record TransformCommand(CharacterId Who) : SimCommand;
 
 ### 2.3 Collegare il tasto
 
-- [ ] In `Initialize`, registra l'azione e accoda un comando per ogni personaggio selezionato.
+- [x] In `Initialize`, registra l'azione e accoda un comando per ogni personaggio selezionato.
 
 `AddKeyAction` aggiunge una riga nella pagina dei controlli del gioco, dove il tasto si può cambiare. Riceve il nome interno (chiave del salvataggio dei tasti), l'etichetta visibile, la funzione da eseguire e il tasto predefinito. La funzione parte una volta per pressione, solo quando la vista di gioco ha la tastiera: non mentre scrivi in un campo di testo.
 
@@ -156,7 +156,7 @@ In pausa il comando resta in coda e parte quando riprendi il gioco.
 
 ### 2.4 Ricevere il comando
 
-- [ ] In `SaiyanSystem`, aggiungi `Inputs` e prendi solo i tuoi comandi.
+- [x] In `SaiyanSystem`, aggiungi `Inputs` e prendi solo i tuoi comandi.
 
 Meitou chiama `Inputs` a ogni tick e passa a tutti i sistemi tutti i comandi di quel tick, anche quelli del gioco. La lista è spesso vuota.
 
@@ -174,7 +174,7 @@ public void Inputs(World world, IReadOnlyList<SimCommand> commands)
 
 ### 2.5 Controllare il personaggio
 
-- [ ] Scarta il comando se il personaggio non esiste più, non è tuo, non è Saiyan, è morto, oppure ha già `super` o `tired`.
+- [x] Scarta il comando se il personaggio non esiste più, non è tuo, non è Saiyan, è morto, oppure ha già `super` o `tired`.
 
 `TryResolveNext` traduce un `CharacterId` nel suo slot e dice `false` se quel personaggio non è più nel mondo. Dallo slot arrivi ai dati.
 
@@ -192,7 +192,7 @@ bool isTransformed = super.On(world, command.Who) is not null;
 
 ### 2.6 Applicare l'effetto
 
-- [ ] Applica `super` per 90 secondi.
+- [x] Applica `super` per 90 secondi.
 
 `Apply` mette l'effetto sul personaggio e fa partire il timer. Quando il tempo finisce, Meitou toglie da solo effetto e bonus.
 
@@ -206,12 +206,12 @@ La durata è in **ore di gioco**, non in secondi. `World.SecondsPerGameHour` (ci
 
 ### 2.7 Verifica
 
-- [ ] In gioco, con `dotnet build` e poi `./prova.sh`:
+- [x] In gioco, con `dotnet build` e poi `./prova.sh`:
   - `U` su un Saiyan: lo stato mostra "Super Saiyan" e le statistiche salgono;
   - `U` su Mu, o su tutti e tre insieme: cambiano solo i Saiyan;
   - `U` premuto due volte: il timer non riparte;
   - allo scadere: valori come prima.
-- [ ] Commit.
+- [x] Commit.
 
 ## Tappa 3: sfinimento e salvataggi
 
@@ -221,7 +221,7 @@ La durata è in **ore di gioco**, non in secondi. `World.SecondsPerGameHour` (ci
 
 ### 3.1 Ricordare chi è trasformato
 
-- [ ] In `SaiyanSystem`, tieni l'elenco dei trasformati ed esponilo come `Active`. Aggiungi l'ID quando `Apply` restituisce `true`.
+- [x] In `SaiyanSystem`, tieni l'elenco dei trasformati ed esponilo come `Active`. Aggiungi l'ID quando `Apply` restituisce `true`.
 
 ```csharp
 using Meitou.Simulation; // CharacterId
@@ -248,11 +248,11 @@ public void SlowWorld(World world)
 }
 ```
 
-| Caso                               | Cosa fare                                                    |
-| ---------------------------------- | ------------------------------------------------------------ |
+| Caso                               | Cosa fare                                                     |
+| ---------------------------------- | ------------------------------------------------------------- |
 | morto (`Medical.Dead`)             | `super.Remove(world, id)` ed esce dall'elenco, niente `tired` |
-| vivo, `super.On(world, id)` è null | applica `tired` ed esce dall'elenco                          |
-| vivo, ha ancora `super`            | resta                                                        |
+| vivo, `super.On(world, id)` è null | applica `tired` ed esce dall'elenco                           |
+| vivo, ha ancora `super`            | resta                                                         |
 
 Controlla la morte per prima. `Remove` toglie subito effetto e bonus, e restituisce `false` se il personaggio non lo aveva.
 
