@@ -8,7 +8,7 @@ Select your Saiyans: `U` goes up one form, `Shift+U` goes down one (both rebinda
 - **Super Saiyan 2**: +50% strength and martial arts, +25% run speed, hunger x2.5. Unlocked at level 5.
 - **Exhausted**, 180 seconds after returning to base: hunger runs twice as fast and they cannot transform again. Stepping down from Super Saiyan 2 to Super Saiyan costs half of the time left instead.
 - **Levels**: every 10 kills or completed transformations give a level. A form lasts 90 seconds at first and up to 10 minutes.
-- **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours.
+- **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours. Stepping down to Super Saiyan from a Super Saiyan 2 that is running out gives a timed one: return to base to have the permanent one again.
 - **Zenkai**: a Saiyan who recovers from a coma gains some strength, toughness and martial arts, at most once every 24 game hours. Pure Saiyans gain more.
 
 The stats window shows kills, level and what is locked, unlocked or permanent, under "Saiyan".

@@ -33,6 +33,13 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     static void Set(World world, CharacterId id, string key, int value) =>
         world.SaveFields.SetInt(id, CharacterSaveRecord.Stats, key, value);
 
+    // nobody speaks while dead or knocked out
+    static void Say(World world, CharacterId id, string text)
+    {
+        if (world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { Medical.Incapacitated: false })
+            world.SystemOf<DialogueSystem>()?.Say(world, id, text);
+    }
+
     public void Ready(World world, bool fromSave)
     {
         var active = new List<(CharacterId, int form)>();
@@ -65,6 +72,8 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (RaceOf(who) is not { } race) continue;
 
             int form = FormOn(stats), next = form + command.Step;
+            // ran out at the end of the last tick: SlowWorld has yet to exhaust them
+            if (form == 0 && _active.Any(a => a.Id == command.Who)) continue;
             if (next < 0 || next > forms.Count) continue;
             if (command.Step > 0 && !MayRise(world, command.Who, race, next)) continue;
             ChangeForm(world, command.Who, form, next);
@@ -81,7 +90,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
             AddPoint(world, id, Kills);
             if (Get(world, id, Kills) == race.KillsToUnlock)
-                world.SystemOf<DialogueSystem>()?.Say(world, id, "This power... I can feel it!");
+                Say(world, id, "This power... I can feel it!");
         }
         _killers.Clear();
 
@@ -147,12 +156,12 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             Set(world, id, Coma, 0);
             int hour = (int)world.GameHours;
             if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
-            Set(world, id, ZenkaiAt, hour);
+            Set(world, id, ZenkaiAt, (int)Math.Ceiling(world.GameHours)); // rounded up, so the wait is never under 24 hours
 
             stats.Gain(StatsEnumerated.Strength, race.ZenkaiXp);
             stats.Gain(StatsEnumerated.Toughness, race.ZenkaiXp);
             stats.Gain(StatsEnumerated.MartialArts, race.ZenkaiXp);
-            world.SystemOf<DialogueSystem>()?.Say(world, id, "I came back stronger!");
+            Say(world, id, "I came back stronger!");
         }
     }
 
@@ -166,7 +175,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             next == 2 && level < LevelForSecondForm ? $"I can't go further yet: level {level} of {LevelForSecondForm}." : null;
         if (refusal is null) return true;
 
-        world.SystemOf<DialogueSystem>()?.Say(world, id, refusal);
+        Say(world, id, refusal);
         return false;
     }
 
@@ -186,7 +195,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         Set(world, id, key, Get(world, id, key) + 1);
         int level = LevelOf(world, id);
         if (level > before)
-            world.SystemOf<DialogueSystem>()?.Say(world, id, $"I'm getting used to this power. Level {level}!");
+            Say(world, id, $"I'm getting used to this power. Level {level}!");
     }
 
     static bool Mastered(World world, CharacterId id, int form)
@@ -205,10 +214,10 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     {
         var goal = Goals[form - 1];
         string text = Mastered(world, id, form)
-            ? $"{goal.Name}: I can hold it for as long as I want."
+            ? $"{goal.Name}: from base, I can hold it for as long as I want."
             : $"Level {LevelOf(world, id)}. {goal.Name}: {Get(world, id, goal.TimeKey) / 60} of {goal.Seconds / 60} minutes, "
               + $"{Get(world, id, Kills)} of {goal.Kills} kills.";
-        world.SystemOf<DialogueSystem>()?.Say(world, id, text);
+        Say(world, id, text);
     }
 
     void ChangeForm(World world, CharacterId id, int form, int next)

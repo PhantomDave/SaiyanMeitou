@@ -57,7 +57,7 @@ Why these rules hold together:
 - **No way around the requirements.** The level stops at 10 minutes, so it never makes a form permanent in practice.
 - **Permanent is not free.** The form's hunger multiplies the race's own 1.75.
 - **Standing still while transformed does count as time.** Goku and Gohan mastered Super Saiyan by living in it, and the kills cannot be had by waiting. If it turns out too easy, count a second only when `world.Characters.Cold(slot)?.InCombat` is true: it is one more condition in stage 8.4.
-- **Stepping down does not count** as a completed transformation: only a form that runs out does. Otherwise pressing two keys would raise the level.
+- **Stepping down does not count** as a completed transformation: only a form that runs out does. Otherwise pressing two keys would raise the level. From level 5 a player can still shorten a form by alternating the keys and let it run out, which gives a point sooner. It never helps the permanent forms, so it is accepted.
 
 **How long it takes in real life**, without pauses:
 
@@ -578,6 +578,12 @@ if (command.Step > 0 && tired.On(world, command.Who) is not null) continue; // e
 ChangeForm(world, command.Who, form, next);
 ```
 
+- [x] Before those checks, skip a form that has just run out. The effect ends after `SlowWorld`, so `Inputs` of the next tick comes before the exhaustion: without this line, `U` in that tick gave a full new form.
+
+```csharp
+if (form == 0 && _active.Any(a => a.Id == command.Who)) continue;
+```
+
 - [x] Add `ChangeForm`, the only place where a form starts or is left by key.
 
 ```csharp
@@ -655,7 +661,7 @@ public void Died(World world, in CharacterDeath death)
 ```
 
 - **`death.Blow`** is true only for the three kinds of killing blow above.
-- **`death.Faction != death.KillerFaction`** leaves out victims of your own faction, otherwise killing your recruits would be the quickest way to unlock.
+- **`death.Faction != death.KillerFaction`** leaves out victims of your own faction, otherwise killing your recruits would be the quickest way to unlock. A recruit you dismiss changes faction at once, so killing them afterwards does count: Meitou keeps no trace that they were yours.
 - **`in`** is part of the signature: here the interface forces it, so a mistake does not compile.
 
 Blows land before `SlowWorld`, so the list is empty again when the tick ends and has nothing to save.
@@ -686,7 +692,7 @@ foreach (var id in _killers)
 _killers.Clear();
 ```
 
-`DialogueSystem` is one of the game's own systems, and `SystemOf` finds it. `Say` shows a speech bubble. It can be called only in the serial phases, like everything that changes the world.
+`DialogueSystem` is one of the game's own systems, and `SystemOf` finds it. `Say` shows a speech bubble. It can be called only in the serial phases, like everything that changes the world. It also lets the dead and the unconscious talk, so the code calls it through a small `Say` helper that checks `Medical.Incapacitated` first.
 
 ### 7.3 Block the transformation
 
@@ -916,7 +922,7 @@ static void SayProgress(World world, CharacterId id, int form)
 {
     var goal = Goals[form - 1];
     string text = Mastered(world, id, form)
-        ? $"{goal.Name}: I can hold it for as long as I want."
+        ? $"{goal.Name}: from base, I can hold it for as long as I want."
         : $"Level {LevelOf(world, id)}. {goal.Name}: {Get(world, id, goal.TimeKey) / 60} of {goal.Seconds / 60} minutes, "
           + $"{Get(world, id, Kills)} of {goal.Kills} kills.";
     world.SystemOf<DialogueSystem>()?.Say(world, id, text);
@@ -1042,7 +1048,7 @@ void CheckZenkai(World world)
 ```csharp
 int hour = (int)world.GameHours;
 if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
-Set(world, id, ZenkaiAt, hour);
+Set(world, id, ZenkaiAt, (int)Math.Ceiling(world.GameHours)); // rounded up: never under 24 hours
 
 stats.Gain(StatsEnumerated.Strength, 2f);
 stats.Gain(StatsEnumerated.Toughness, 2f);
