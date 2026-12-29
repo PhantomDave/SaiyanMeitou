@@ -38,7 +38,7 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
                 active.Add((world.Characters.IdOf(i), form));
 
             CharacterId id = world.Characters.IdOf(i);
-            foreach (string key in new[] { Mastery })
+            foreach (string key in new[] { Mastery, Kills })
                 if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) is { } value)
                     Set(world, id, key, value);
         }
@@ -55,9 +55,8 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
             if (!raceIds.Contains(race.StringId)) continue;
             int form = FormOn(stats), next = form + command.Step;
-            if (command.Step > 0 && !MayRise(world, command.Who, next)) continue;
             if (next < 0 || next > forms.Count) continue;
-            if (command.Step > 0 && tired.On(world, command.Who) is not null) continue;
+            if (command.Step > 0 && !MayRise(world, command.Who, next)) continue;
             ChangeForm(world, command.Who, form, next);
         }
     }
@@ -65,6 +64,17 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
     public void SlowWorld(World world)
     {
+        foreach (var id in _killers)
+        {
+            if (!world.Characters.TryResolveNext(id, out int slot) || !IsSaiyan(world.Characters.Cold(slot))) continue;
+
+            int kills = Get(world, id, Kills) + 1;
+            Set(world, id, Kills, kills);
+            if (kills == KillsToUnlock)
+                world.SystemOf<DialogueSystem>()?.Say(world, id, "This power... I can feel it!");
+        }
+        _killers.Clear();
+
         if (world.Tick % 30 == 0) ShowStats(world);
 
         if (_active.Length == 0) return;
@@ -96,17 +106,6 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
 
         if (still.Count != _active.Length) _active = [.. still];
-
-        foreach (var id in _killers)
-        {
-            if (!world.Characters.TryResolveNext(id, out int slot) || !IsSaiyan(world.Characters.Cold(slot))) continue;
-
-            int kills = Get(world, id, Kills) + 1;
-            Set(world, id, Kills, kills);
-            if (kills == KillsToUnlock)
-                world.SystemOf<DialogueSystem>()?.Say(world, id, "This power... I can feel it!");
-        }
-        _killers.Clear();
     }
 
     bool MayRise(World world, CharacterId id, int next)
@@ -164,12 +163,11 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         }
     }
 
+    // during Died the world may not change: count in SlowWorld, at the end of the same tick
     readonly List<CharacterId> _killers = [];
     public void Died(World world, in CharacterDeath death)
     {
-        {
-            if (death.Blow && death.Faction != death.KillerFaction)
-                _killers.Add(death.Killer);
-        }
+        if (death.Blow && death.Faction != death.KillerFaction)
+            _killers.Add(death.Killer);
     }
 }
