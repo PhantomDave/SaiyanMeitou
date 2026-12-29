@@ -37,12 +37,13 @@ dotnet build
 
 Planned for the next version, in this order. [PLAN.md](PLAN.md) has the steps, from stage 5 on:
 
-1. **Mastery**: the more a Saiyan transforms, the shorter the exhaustion.
-2. **Zenkai**: a Saiyan who recovers from a coma comes back a little stronger, at most once a day.
-3. **Unlocking by kills**: a Saiyan earns the transformation by fighting, and the count is kept in your saves.
-4. **Different values** for pure and hybrid Saiyans: hybrids unlock sooner, pure Saiyans gain more from a Zenkai.
-5. **Sounds** when the transformation starts and ends.
-6. **Golden hair** during the transformation, if a trial in game goes well.
+1. **Super Saiyan 2** and a key to step down: `U` goes up one form, `Shift+U` goes down one. Stepping down also exhausts.
+2. **Unlocking by kills**: a Saiyan earns the transformation by fighting, and the count is kept in your saves.
+3. **Levels**: kills and transformations make each form last longer, until it is permanent. Hunger is the price.
+4. **Zenkai**: a Saiyan who recovers from a coma comes back a little stronger, at most once a day.
+5. **Different values** for pure and hybrid Saiyans: hybrids unlock sooner, pure Saiyans gain more from a Zenkai.
+6. **Sounds** when changing form.
+7. **Golden hair** while transformed, if a trial in game goes well.
 
 ## AI disclosure
 
