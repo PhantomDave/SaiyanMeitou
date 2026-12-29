@@ -1,6 +1,6 @@
 # Saiyan transformation for Meitou: plan
 
-**Goal:** a key transforms the selected Saiyans for 90 seconds, with bonuses and a golden aura, then leaves them exhausted for 180. Stages 0-4 are version 0.1.0. Stages 5-12 are the next version: a second form, a key to step down, a level that makes transformations last longer until they are permanent, unlocking by kills, Zenkai, different values for pure and hybrid Saiyans, sounds and golden hair.
+**Goal:** a key transforms the selected Saiyans for 90 seconds, with bonuses and a golden aura, then leaves them exhausted for 180. Stages 0-4 are version 0.1.0. Stages 5-12 are the next version: a second form, a key to step down, unlocking by kills, a level that makes transformations last longer, permanent forms earned with kills and time, Zenkai, different values for pure and hybrid Saiyans, sounds and golden hair.
 
 **Architecture:** a separate mod, a C# DLL plus a `.mod` with no records. The key queues a command, a simulation system validates it and applies a status effect, and the interface draws the aura from the list of active characters. Meitou's status effects handle duration and bonuses, and are already part of its saves.
 
@@ -25,10 +25,11 @@
 Decided:
 
 - `U` goes up one form: base, Super Saiyan, Super Saiyan 2. `Shift+U` goes down one form at a time.
-- Kills and completed transformations raise a level. The level makes a form last longer, until it is permanent.
+- Kills and completed transformations raise a level. The level makes a form last longer, up to 10 minutes.
+- A form becomes permanent only with **both** enough kills and enough time spent in that form: 120 kills and 2 hours for Super Saiyan, 300 kills and 4 hours for Super Saiyan 2.
 - Stepping down on purpose exhausts, otherwise it would be a way around the exhaustion.
 
-Everything in this table is a guess to confirm by playing:
+The kills and hours for permanent forms are agreed. Everything else in these tables is a guess to confirm by playing:
 
 | Value                         | Super Saiyan                      | Super Saiyan 2                    |
 | ----------------------------- | --------------------------------- | --------------------------------- |
@@ -37,7 +38,8 @@ Everything in this table is a guess to confirm by playing:
 | Hunger while transformed      | x1.5                              | x2.5                              |
 | Unlocked by                   | 10 kills (pure), 5 kills (hybrid) | level 5                           |
 | Lasts                         | 90 s, +60 s for each level        | 90 s, +60 s for each level past 5 |
-| Permanent from                | level 10                          | level 20                          |
+| Lasts at most                 | 600 s (level 9)                   | 600 s (level 14)                  |
+| Permanent with                | 120 kills **and** 2 h in the form | 300 kills **and** 4 h in the form |
 
 | Value               | Initial                                                                      |
 | ------------------- | ---------------------------------------------------------------------------- |
@@ -45,15 +47,30 @@ Everything in this table is a guess to confirm by playing:
 | Exhaustion          | 180 s whenever a form runs out or you step down, also from 2 to 1            |
 | While exhausted     | you cannot go up; you can go down, which restarts the 180 s                  |
 | Changing form       | keeps the share of time left: half of one form becomes half of the other     |
+| Hours               | of play at 1x speed: 3600 seconds of simulation, not hours of Kenshi's clock |
+| Kills               | the character's total, in any form or in none; the same number for both forms |
 | Zenkai              | 2 XP (pure) or 1 XP (hybrid) to 3 stats, at most once every 24 game hours    |
 
 Why these rules hold together:
 
 - **No free refill.** Going up keeps the share of time left, and every step down blocks going up for 180 seconds. So neither `U` just before the end nor `Shift+U` then `U` resets the timer.
-- **Permanent is not free.** The form's hunger multiplies the race's own 1.75, so food is the limit of a permanent form.
+- **No way around the requirements.** The level stops at 10 minutes, so it never makes a form permanent in practice.
+- **Permanent is not free.** The form's hunger multiplies the race's own 1.75.
+- **Standing still while transformed does count as time.** Goku and Gohan mastered Super Saiyan by living in it, and the kills cannot be had by waiting. If it turns out too easy, count a second only when `world.Characters.Cold(slot)?.InCombat` is true: it is one more condition in stage 8.4.
 - **Stepping down does not count** as a completed transformation: only a form that runs out does. Otherwise pressing two keys would raise the level.
 
-**Saves of version 0.1.0** keep working. The first effect keeps its id, so a Saiyan saved while transformed stays transformed for the time left. Kills and level start from zero, so that Saiyan must then earn the 10 or 5 kills.
+**How long it takes in real life**, without pauses:
+
+| Reaching                                    | 1x    | 2x    | 5x     |
+| ------------------------------------------- | ----- | ----- | ------ |
+| Super Saiyan, transforming again at once    | 3 h   | 1.5 h | 35 min |
+| Super Saiyan 2 after that, same way         | 5.2 h | 2.6 h | 1 h    |
+| Super Saiyan, transformed a third of the time | 6 h | 3 h   | 1.2 h  |
+| Super Saiyan 2 after that, same way         | 12 h  | 6 h   | 2.4 h  |
+
+The first two rows are the minimum: about 20 and 24 transformations, each followed by 180 seconds of exhaustion, with the kills coming in evenly. The last two are closer to normal play. All rows assume that the kills keep up, and that is the open question: at 1x, a third of the time transformed means about 20 killing blows an hour by the same character. If you make fewer, the kills decide how long it takes, not the hours.
+
+**Saves of version 0.1.0** keep working. The first effect keeps its id, so a Saiyan saved while transformed stays transformed for the time left. Kills, hours and level start from zero, so that Saiyan must then earn the 10 or 5 kills.
 
 ## Constraints
 
@@ -687,7 +704,7 @@ if (command.Step > 0 && !MayRise(world, command.Who, next)) continue;
 
 ## Stage 8: the level, and permanent forms
 
-**Result:** kills and completed transformations raise a level. Each level adds 60 seconds, Super Saiyan 2 opens at level 5, and in the end each form becomes permanent.
+**Result:** kills and completed transformations raise a level. Each level adds 60 seconds, up to 10 minutes, and Super Saiyan 2 opens at level 5. With enough kills and enough time in a form, that form becomes permanent.
 
 ### 8.1 Compute the level
 
@@ -723,26 +740,64 @@ if (Get(world, id, Kills) == KillsToUnlock)
 
 A second `Say` replaces the first, so at the tenth kill of a pure Saiyan, which is also level 1, you see the unlock line.
 
-### 8.3 Make the forms last
+### 8.3 Describe the goals
+
+- [ ] Add what each form needs to become permanent.
+
+```csharp
+static readonly (string Name, string TimeKey, int Seconds, int Kills)[] Goals =
+[
+    ("Super Saiyan", "saiyan seconds 1", 2 * 3600, 120),
+    ("Super Saiyan 2", "saiyan seconds 2", 4 * 3600, 300),
+];
+```
+
+- [ ] In `Ready`, add `Goals[0].TimeKey` and `Goals[1].TimeKey` to the array of keys.
+
+The time is saved as whole seconds, one number for each form. An `int` is enough.
+
+### 8.4 Count the time
+
+- [ ] In `SlowWorld`, in the case where the form is still on, add one second every 30 ticks.
+
+```csharp
+still.Add((id, form));
+if (world.Tick % 30 == 0)
+{
+    string key = Goals[form - 1].TimeKey;
+    Set(world, id, key, Get(world, id, key) + 1);
+}
+```
+
+This counts simulated seconds: at 2x and 5x they pass faster, like the duration of the forms, and they stop while the game is paused. Do not use `DateTime` or `Stopwatch` to count real time: two runs of the same game would give different numbers, and `mod-check` would fail.
+
+### 8.5 Make the forms last
 
 - [ ] Replace the fixed `SecondsOf` of stage 6.
 
 ```csharp
 const int LevelForSecondForm = 5;
 
+static bool Mastered(World world, CharacterId id, int form)
+{
+    var goal = Goals[form - 1];
+    return Get(world, id, goal.TimeKey) >= goal.Seconds && Get(world, id, Kills) >= goal.Kills;
+}
+
 static double SecondsOf(World world, CharacterId id, int form)
 {
-    var (first, permanent) = form == 1 ? (0, 10) : (LevelForSecondForm, 20);
-    int level = LevelOf(world, id);
-    return level >= permanent ? double.PositiveInfinity : 90 + 60 * Math.Max(0, level - first);
+    if (Mastered(world, id, form)) return double.PositiveInfinity;
+
+    int first = form == 1 ? 0 : LevelForSecondForm;
+    return Math.Min(600, 90 + 60 * Math.Max(0, LevelOf(world, id) - first));
 }
 ```
 
 `Apply` accepts `double.PositiveInfinity`: the effect then has no timer and stays until `Remove`. Meitou saves it like the others. `ChangeForm` already handles it.
 
-Reaching level 10 while transformed does not change the timer that is running. The next transformation is the permanent one.
+Reaching the goal while transformed does not change the timer that is running. The next transformation is the permanent one.
 
-### 8.4 Unlock the second form
+### 8.6 Unlock the second form
 
 - [ ] In `MayRise`, add the second reason.
 
@@ -753,15 +808,36 @@ string? refusal =
     next == 2 && level < LevelForSecondForm ? $"I can't go further yet: level {level} of {LevelForSecondForm}." : null;
 ```
 
-### 8.5 Check
+### 8.7 Show the progress
 
-- [ ] In game, dividing by 1 instead of 10 in `LevelOf` and with `KillsToUnlock` at 1, so that every point is a level:
+- [ ] Say where the Saiyan stands every time they leave a form: in `ChangeForm`, in the `if (next < form)`, and in `SlowWorld`, where the form has run out. Both times after `tired.Apply`.
+
+```csharp
+static void SayProgress(World world, CharacterId id, int form)
+{
+    var goal = Goals[form - 1];
+    string text = Mastered(world, id, form)
+        ? $"{goal.Name}: I can hold it for as long as I want."
+        : $"Level {LevelOf(world, id)}. {goal.Name}: {Get(world, id, goal.TimeKey) / 60} of {goal.Seconds / 60} minutes, "
+          + $"{Get(world, id, Kills)} of {goal.Kills} kills.";
+    world.SystemOf<DialogueSystem>()?.Say(world, id, text);
+}
+```
+
+`form` is the form they are leaving. The line shows, for example: "Level 3. Super Saiyan: 42 of 120 minutes, 31 of 120 kills." It takes the place of the level line of 8.2, which is why it repeats the level.
+
+### 8.8 Check
+
+- [ ] In game, with temporary numbers: divide by 1 in `LevelOf`, `KillsToUnlock` at 1, and goals of 60 seconds with 6 kills and 60 seconds with 8 kills:
   - one kill, then `U`: the form lasts 150 seconds; `U` again: "level 1 of 5";
-  - from level 5: the second form opens, and lasts 90 seconds if you go up at once;
-  - from level 10: Super Saiyan has no timer; it survives a save and a load; `Shift+U` ends it, with "Exhausted";
-  - from permanent Super Saiyan, let the second form run out: base and "Exhausted".
-- [ ] Play a while with a permanent form and watch the food: if hunger is not a real limit, raise the two multipliers of 6.1.
-- [ ] Put both numbers back, then commit.
+  - `Shift+U`: the line shows the minutes and the kills;
+  - 60 seconds in the form but fewer than 6 kills: still not permanent;
+  - from level 5: the second form opens, and its time is counted apart from the first;
+  - with both requirements: Super Saiyan has no timer; it survives a save and a load; `Shift+U` ends it, with "Exhausted";
+  - from permanent Super Saiyan, let the second form run out: base and "Exhausted";
+  - save and load halfway to a goal: minutes and kills stay.
+- [ ] Play a while with a permanent form and watch the food: if hunger is not a real price, raise the two multipliers of 6.1.
+- [ ] Put all the numbers back, then commit.
 
 ## Stage 9: Zenkai
 
