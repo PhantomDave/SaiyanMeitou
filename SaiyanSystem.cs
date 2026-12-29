@@ -1,3 +1,4 @@
+using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Dialogue;
@@ -12,6 +13,7 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
     const string Mastery = "saiyan transformations";
     const string Kills = "saiyan kills";
+    const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai"; // 1 from the coma to the reward, game hour of the last reward
     const int KillsToUnlock = 10, LevelForSecondForm = 5;
 
     // what each form needs to become permanent
@@ -45,7 +47,7 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
                 active.Add((world.Characters.IdOf(i), form));
 
             CharacterId id = world.Characters.IdOf(i);
-            foreach (string key in new[] { Mastery, Kills, Goals[0].TimeKey, Goals[1].TimeKey })
+            foreach (string key in new[] { Mastery, Kills, Coma, ZenkaiAt, Goals[0].TimeKey, Goals[1].TimeKey })
                 if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) is { } value)
                     Set(world, id, key, value);
         }
@@ -81,7 +83,11 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
         }
         _killers.Clear();
 
-        if (world.Tick % 30 == 0) ShowStats(world);
+        if (world.Tick % 30 == 0)
+        {
+            ShowStats(world);
+            CheckZenkai(world);
+        }
 
         if (_active.Length == 0) return;
         var still = new List<(CharacterId, int form)>();
@@ -117,6 +123,34 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
 
         if (still.Count != _active.Length) _active = [.. still];
+    }
+
+    void CheckZenkai(World world)
+    {
+        for (int i = 0; i < world.Characters.HighWater; i++)
+        {
+            if (world.Characters.Cold(i) is not { Medical: { Dead: false } medical, Stats: { } stats } who || !IsSaiyan(who)) continue;
+
+            CharacterId id = world.Characters.IdOf(i);
+            bool wasInComa = Get(world, id, Coma) == 1;
+            if (medical.Coma)
+            {
+                if (!wasInComa) Set(world, id, Coma, 1);
+                continue;
+            }
+            if (!wasInComa || medical.Unconscious) continue;
+
+            // back on their feet
+            Set(world, id, Coma, 0);
+            int hour = (int)world.GameHours;
+            if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
+            Set(world, id, ZenkaiAt, hour);
+
+            stats.Gain(StatsEnumerated.Strength, 2f);
+            stats.Gain(StatsEnumerated.Toughness, 2f);
+            stats.Gain(StatsEnumerated.MartialArts, 2f);
+            world.SystemOf<DialogueSystem>()?.Say(world, id, "I came back stronger!");
+        }
     }
 
     bool MayRise(World world, CharacterId id, int next)

@@ -990,7 +990,7 @@ A row at 2 means that the next transformation is permanent, as in 8.5.
 
 ### 9.1 Remember the coma
 
-- [ ] Add the two keys, also to the array in `Ready`.
+- [x] Add the two keys, also to the array in `Ready`.
 
 ```csharp
 const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai";
@@ -1000,7 +1000,7 @@ const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai";
 
 ### 9.2 Look once a second
 
-- [ ] In `SlowWorld`, call `CheckZenkai` **before** the line that returns when `_active` is empty: Zenkai has nothing to do with being transformed.
+- [x] In `SlowWorld`, call `CheckZenkai` **before** the line that returns when `_active` is empty: Zenkai has nothing to do with being transformed.
 
 ```csharp
 if (world.Tick % 30 == 0) CheckZenkai(world);
@@ -1037,7 +1037,7 @@ void CheckZenkai(World world)
 
 ### 9.3 Give the reward
 
-- [ ] Check the cooldown, then give the experience.
+- [x] Check the cooldown, then give the experience.
 
 ```csharp
 int hour = (int)world.GameHours;
@@ -1057,7 +1057,7 @@ A coma during the cooldown gives nothing and is not kept for later.
 
 ### 9.4 Say it
 
-- [ ] Show a line above the character.
+- [x] Show a line above the character.
 
 ```csharp
 world.SystemOf<DialogueSystem>()?.Say(world, id, "I came back stronger!");
@@ -1071,7 +1071,7 @@ world.SystemOf<DialogueSystem>()?.Say(world, id, "I came back stronger!");
   - a plain knockout: nothing;
   - save during the coma, load, heal: the reward arrives;
   - Mu, the Greenlander, after a coma: nothing.
-- [ ] Commit.
+- [x] Commit.
 
 ## Stage 10: pure and hybrid
 
