@@ -41,15 +41,15 @@ The kills and hours for permanent forms are agreed. Everything else in these tab
 | Lasts at most            | 600 s (level 9)                   | 600 s (level 14)                  |
 | Permanent with           | 120 kills **and** 2 h in the form | 300 kills **and** 4 h in the form |
 
-| Value           | Initial                                                                       |
-| --------------- | ----------------------------------------------------------------------------- |
-| Level           | (kills + completed transformations) / 10, one level for both forms            |
-| Exhaustion      | 180 s on returning to base: the form ran out, or you stepped down to it |
-| While exhausted | you cannot go up |
+| Value           | Initial                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| Level           | (kills + completed transformations) / 10, one level for both forms                                      |
+| Exhaustion      | 180 s on returning to base: the form ran out, or you stepped down to it                                 |
+| While exhausted | you cannot go up                                                                                        |
 | Changing form   | up keeps the share of time left: half of one form becomes half of the other. Down from 2 to 1 halves it |
-| Hours           | of play at 1x speed: 3600 seconds of simulation, not hours of Kenshi's clock  |
-| Kills           | the character's total, in any form or in none; the same number for both forms |
-| Zenkai          | 2 XP (pure) or 1 XP (hybrid) to 3 stats, at most once every 24 game hours     |
+| Hours           | of play at 1x speed: 3600 seconds of simulation, not hours of Kenshi's clock                            |
+| Kills           | the character's total, in any form or in none; the same number for both forms                           |
+| Zenkai          | 2 XP (pure) or 1 XP (hybrid) to 3 stats, at most once every 24 game hours                               |
 
 Why these rules hold together:
 
@@ -637,7 +637,7 @@ Your Saiyans in existing saves start from zero, even if they have already transf
 
 ### 7.1 Hear about deaths
 
-- [ ] Declare `ICharacterDeathObserver` on `SaiyanSystem`, next to `IWorldReady`, and collect the killers.
+- [x] Declare `ICharacterDeathObserver` on `SaiyanSystem`, next to `IWorldReady`, and collect the killers.
 
 Meitou calls `Died` once for every death in the world, on the simulation thread. **During this call you may not change the world**, not even a saved number: other systems are halfway through their work. So write down the killer and count in `SlowWorld`, at the end of the same tick.
 
@@ -662,7 +662,7 @@ Blows land before `SlowWorld`, so the list is empty again when the tick ends and
 
 ### 7.2 Count
 
-- [ ] Add the key, also to the array in `Ready`, and a helper to recognise a Saiyan of the squad. At the start of `SlowWorld`, before the early return, count and empty the list.
+- [x] Add the key, also to the array in `Ready`, and a helper to recognise a Saiyan of the squad. At the start of `SlowWorld`, before the early return, count and empty the list.
 
 ```csharp
 using Meitou.Simulation.Dialogue; // DialogueSystem
@@ -690,7 +690,7 @@ _killers.Clear();
 
 ### 7.3 Block the transformation
 
-- [ ] Collect what stops a Saiyan from going up in one method, and call it in `Inputs` in place of the check on `tired`.
+- [x] Collect what stops a Saiyan from going up in one method, and call it in `Inputs` in place of the check on `tired`.
 
 ```csharp
 bool MayRise(World world, CharacterId id, int next)
@@ -715,7 +715,7 @@ if (command.Step > 0 && !MayRise(world, command.Who, next)) continue;
 
 A skill is one number for each character. The window shows the whole part as the level and the decimals as the progress bar. So one row can say both what is unlocked and how far the next step is: 0.4 is "locked, 4 kills of 10", 1 is "unlocked".
 
-- [ ] Create `SaiyanStats.cs`.
+- [x] Create `SaiyanStats.cs`.
 
 ```csharp
 using Meitou.Simulation.Bodies; // ModSkill, SkillColumn
@@ -741,13 +741,13 @@ static class SaiyanStats
 - **`Training`** is a list of lines in the description. Here it holds the requirements.
 - **Do not change the ids** after a release: Meitou saves the numbers under them.
 
-- [ ] In `Initialize`, before `AddSystem`, register the rows.
+- [x] In `Initialize`, before `AddSystem`, register the rows.
 
 ```csharp
 foreach (var row in SaiyanStats.All) c.AddSkill(row);
 ```
 
-- [ ] In `SaiyanSystem`, add `ShowStats` and call it once a second in `SlowWorld`, after the loop over `_killers` and before the early return.
+- [x] In `SaiyanSystem`, add `ShowStats` and call it once a second in `SlowWorld`, after the loop over `_killers` and before the early return.
 
 ```csharp
 void ShowStats(World world)
@@ -772,14 +772,14 @@ if (world.Tick % 30 == 0) ShowStats(world);
 
 ### 7.5 Check
 
-- [ ] In game, with `KillsToUnlock` at 2:
+- [x] In game, with `KillsToUnlock` at 2:
   - `U` at once: the line with "0 of 2", no transformation;
   - a kill by Mu does not raise the Saiyans' count, and the two Saiyans count separately;
   - at the second kill the line shows and `U` works;
   - save and load in between: the count stays;
   - in the stats window, under "Saiyan": at the first kill "Super Saiyan" is 0 with half a bar, at the second it is 1; Mu stays at 0;
   - the console's `kill` command does not count, because it names no killer.
-- [ ] Put it back to 10, then commit.
+- [x] Put it back to 10, then commit.
 
 ## Stage 8: the level, and permanent forms
 

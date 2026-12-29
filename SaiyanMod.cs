@@ -67,6 +67,8 @@ public sealed class SaiyanMod : IMod
                 c.Glow(GlowTarget.Character(tuple.Id), new Vector3(1f, 0.8f, 0.2f), seconds: 1f, strength * tuple.Form);
         });
 
+        foreach (var row in SaiyanStats.All) c.AddSkill(row);
+
         c.AddSystem("saiyan", _ => _system = new SaiyanSystem(ids, forms, tired, c.Log), SystemAnchor.End);
     }
 }

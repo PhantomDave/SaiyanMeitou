@@ -1,15 +1,21 @@
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
+using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
-sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> forms, StatusEffect tired, Action<string> log) : IWorldReady
+sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> forms, StatusEffect tired, Action<string> log) : IWorldReady, ICharacterDeathObserver
 {
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
 
     const string Mastery = "saiyan transformations";
+    const string Kills = "saiyan kills";
+    const int KillsToUnlock = 10;
+
+    bool IsSaiyan(CharacterCold? who) =>
+        who is { IsPlayer: true, Race: { } race } && raceIds.Contains(race.StringId);
 
     static int Get(World world, CharacterId id, string key) =>
         world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) ?? 0;
@@ -49,6 +55,7 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
             if (!raceIds.Contains(race.StringId)) continue;
             int form = FormOn(stats), next = form + command.Step;
+            if (command.Step > 0 && !MayRise(world, command.Who, next)) continue;
             if (next < 0 || next > forms.Count) continue;
             if (command.Step > 0 && tired.On(world, command.Who) is not null) continue;
             ChangeForm(world, command.Who, form, next);
@@ -58,8 +65,9 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
     public void SlowWorld(World world)
     {
-        if (_active.Length == 0) return;
+        if (world.Tick % 30 == 0) ShowStats(world);
 
+        if (_active.Length == 0) return;
         var still = new List<(CharacterId, int form)>();
         foreach (var tuple in _active)
         {
@@ -88,6 +96,29 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
 
 
         if (still.Count != _active.Length) _active = [.. still];
+
+        foreach (var id in _killers)
+        {
+            if (!world.Characters.TryResolveNext(id, out int slot) || !IsSaiyan(world.Characters.Cold(slot))) continue;
+
+            int kills = Get(world, id, Kills) + 1;
+            Set(world, id, Kills, kills);
+            if (kills == KillsToUnlock)
+                world.SystemOf<DialogueSystem>()?.Say(world, id, "This power... I can feel it!");
+        }
+        _killers.Clear();
+    }
+
+    bool MayRise(World world, CharacterId id, int next)
+    {
+        if (tired.On(world, id) is not null) return false;
+
+        int kills = Get(world, id, Kills);
+        string? refusal = next == 1 && kills < KillsToUnlock ? $"Not strong enough yet: {kills} of {KillsToUnlock} kills." : null;
+        if (refusal is null) return true;
+
+        world.SystemOf<DialogueSystem>()?.Say(world, id, refusal);
+        return false;
     }
 
     int FormOn(CharacterStats stats)
@@ -119,5 +150,26 @@ sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> f
             _active = [.. _active, (id, next)];
         }
         if (next == 0) tired.Apply(world, id, 180 / World.SecondsPerGameHour);
+    }
+
+    void ShowStats(World world)
+    {
+        for (int i = 0; i < world.Characters.HighWater; i++)
+        {
+            if (world.Characters.Cold(i) is not { Stats: { } stats } who || !IsSaiyan(who)) continue;
+
+            int kills = Get(world, world.Characters.IdOf(i), Kills);
+            SaiyanStats.Kills.Set(stats, kills);
+            SaiyanStats.SuperSaiyan.Set(stats, Math.Min(1, (float)kills / KillsToUnlock));
+        }
+    }
+
+    readonly List<CharacterId> _killers = [];
+    public void Died(World world, in CharacterDeath death)
+    {
+        {
+            if (death.Blow && death.Faction != death.KillerFaction)
+                _killers.Add(death.Killer);
+        }
     }
 }
