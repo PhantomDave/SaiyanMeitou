@@ -1,5 +1,6 @@
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
+using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
@@ -7,6 +8,13 @@ sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEff
 {
     volatile CharacterId[] _active = [];
     public IReadOnlyList<CharacterId> Active => _active;
+    const string Mastery = "saiyan transformations";
+
+    static int Get(World world, CharacterId id, string key) =>
+        world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) ?? 0;
+
+    static void Set(World world, CharacterId id, string key, int value) =>
+        world.SaveFields.SetInt(id, CharacterSaveRecord.Stats, key, value);
 
     public void Ready(World world, bool fromSave)
     {
@@ -21,6 +29,11 @@ sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEff
 
             if (who.Stats is { } stats && super.On(stats) is not null)
                 active.Add(world.Characters.IdOf(i));
+
+            CharacterId id = world.Characters.IdOf(i);
+            foreach (string key in new[] { Mastery })
+                if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, key) is { } value)
+                    Set(world, id, key, value);
         }
 
         _active = [.. active];
@@ -67,8 +80,11 @@ sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEff
             }
 
             // alive, but super has run out
+            int times = Get(world, id, Mastery) + 1;
+            Set(world, id, Mastery, times);
             tired.Apply(world, id, 180 / World.SecondsPerGameHour);
         }
+
 
         if (still.Count != _active.Length) _active = [.. still];
     }
