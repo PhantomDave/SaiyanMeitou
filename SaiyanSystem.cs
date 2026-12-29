@@ -4,10 +4,11 @@ using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
-sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEffect tired, Action<string> log) : IWorldReady
+sealed class SaiyanSystem(HashSet<string> raceIds, IReadOnlyList<StatusEffect> forms, StatusEffect tired, Action<string> log) : IWorldReady
 {
-    volatile CharacterId[] _active = [];
-    public IReadOnlyList<CharacterId> Active => _active;
+    volatile (CharacterId Id, int Form)[] _active = [];
+    public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
+
     const string Mastery = "saiyan transformations";
 
     static int Get(World world, CharacterId id, string key) =>
@@ -18,7 +19,7 @@ sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEff
 
     public void Ready(World world, bool fromSave)
     {
-        var active = new List<CharacterId>();
+        var active = new List<(CharacterId, int form)>();
 
         for (int i = 0; i < world.Characters.HighWater; i++)
         {
@@ -27,8 +28,8 @@ sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEff
             if (who is { IsPlayer: true, Race: { } race } && raceIds.Contains(race.StringId))
                 log($"Saiyan: {race.StringId}, {who.Name}");
 
-            if (who.Stats is { } stats && super.On(stats) is not null)
-                active.Add(world.Characters.IdOf(i));
+            if (who.Stats is { } stats && FormOn(stats) is > 0 and var form)
+                active.Add((world.Characters.IdOf(i), form));
 
             CharacterId id = world.Characters.IdOf(i);
             foreach (string key in new[] { Mastery })
@@ -44,13 +45,13 @@ sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEff
         foreach (var command in commands.OfType<TransformCommand>())
         {
             if (!world.Characters.TryResolveNext(command.Who, out int slot)) continue;
-            if (world.Characters.Cold(slot) is not { IsPlayer: true, Race: { } race, Medical.Dead: false }) continue;
+            if (world.Characters.Cold(slot) is not { IsPlayer: true, Race: { } race, Medical.Dead: false, Stats: { } stats }) continue;
 
             if (!raceIds.Contains(race.StringId)) continue;
-            if (super.On(world, command.Who) is not null || tired.On(world, command.Who) is not null) continue;
-
-            if (super.Apply(world, command.Who, 90 / World.SecondsPerGameHour))
-                _active = [.. _active, command.Who];
+            int form = FormOn(stats), next = form + command.Step;
+            if (next < 0 || next > forms.Count) continue;
+            if (command.Step > 0 && tired.On(world, command.Who) is not null) continue;
+            ChangeForm(world, command.Who, form, next);
         }
     }
 
@@ -59,33 +60,64 @@ sealed class SaiyanSystem(HashSet<string> raceIds, StatusEffect super, StatusEff
     {
         if (_active.Length == 0) return;
 
-        var still = new List<CharacterId>();
-        foreach (var id in _active)
+        var still = new List<(CharacterId, int form)>();
+        foreach (var tuple in _active)
         {
             // left the world: forget it
-            if (!world.Characters.TryResolveNext(id, out int slot)) continue;
+            if (!world.Characters.TryResolveNext(tuple.Id, out int slot)) continue;
 
             // dead: drop the effect, no exhaustion
             if (world.Characters.Cold(slot) is { Medical.Dead: true })
             {
-                super.Remove(world, id);
+                forms[tuple.Form - 1].Remove(world, tuple.Id);
                 continue;
             }
 
             // still transformed: stays in the list
-            if (super.On(world, id) is not null)
+            if (forms[tuple.Form - 1].On(world, tuple.Id) is not null)
             {
-                still.Add(id);
+                still.Add(tuple);
                 continue;
             }
 
             // alive, but super has run out
-            int times = Get(world, id, Mastery) + 1;
-            Set(world, id, Mastery, times);
-            tired.Apply(world, id, 180 / World.SecondsPerGameHour);
+            int times = Get(world, tuple.Id, Mastery) + 1;
+            Set(world, tuple.Id, Mastery, times);
+            tired.Apply(world, tuple.Id, 180 / World.SecondsPerGameHour);
         }
 
 
         if (still.Count != _active.Length) _active = [.. still];
+    }
+
+    int FormOn(CharacterStats stats)
+    {
+        for (int form = forms.Count; form > 0; form--)
+            if (forms[form - 1].On(stats) is not null) return form;
+        return 0;
+    }
+
+    static double SecondsOf(World world, CharacterId id, int form) => 90; // stage 8 makes it grow
+
+    void ChangeForm(World world, CharacterId id, int form, int next)
+    {
+        double left = 1; // share of its time the old form still had
+        if (form > 0)
+        {
+            var old = forms[form - 1].On(world, id)!.Value;
+            double total = SecondsOf(world, id, form);
+            if (!old.Forever && double.IsFinite(total))
+                left = Math.Min(1, old.TicksLeft * world.TickSeconds / total);
+            if (next < form) left /= 2; // stepping down costs half of the time left
+            forms[form - 1].Remove(world, id);
+        }
+
+        _active = [.. _active.Where(a => a.Id != id)];
+        if (next > 0)
+        {
+            forms[next - 1].Apply(world, id, SecondsOf(world, id, next) * left / World.SecondsPerGameHour);
+            _active = [.. _active, (id, next)];
+        }
+        if (next == 0) tired.Apply(world, id, 180 / World.SecondsPerGameHour);
     }
 }

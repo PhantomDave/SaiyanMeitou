@@ -552,7 +552,18 @@ int FormOn(CharacterStats stats)
 
 - [x] In `Ready`, `super.On(stats) is not null` becomes `FormOn(stats) is > 0 and var form`, and you add `(id, form)`.
 - [x] In `SlowWorld`, the loop becomes `foreach (var (id, form) in _active)`, and `super` becomes `forms[form - 1]`. The three cases stay the same.
-- [x] In `AddFrame`, loop over `var (id, form)` and use `strength: 0.5f * form`, so the second form glows more.
+- [x] In `AddFrame`, loop over `var (id, form)` and multiply the strength by `form`, so the second form glows more. At night the same glow looks much brighter, so it also follows the daylight:
+
+```csharp
+c.AddFrame(frame =>
+{
+    float day = (float)frame.Snapshot.Clock.ToGameClock().DaylightFactor; // 0 at night, 1 by day
+    float strength = float.Lerp(0.125f, 0.5f, day);
+
+    foreach (var (id, form) in _system?.Active ?? [])
+        c.Glow(GlowTarget.Character(id), new Vector3(1f, 0.8f, 0.2f), seconds: 1f, strength * form);
+});
+```
 
 ### 6.4 Change form
 
@@ -602,15 +613,18 @@ void ChangeForm(World world, CharacterId id, int form, int next)
 
 ### 6.5 Check
 
-- [ ] In game:
-  - `U`, `U`: "Super Saiyan", then "Super Saiyan 2" with a stronger glow; a third `U` does nothing;
-  - `U` after 60 seconds: the second form lasts about 30 seconds, not 90;
-  - `Shift+U` from the second form: back to the first with half of the time left and without "Exhausted"; it never goes up by mistake;
-  - `U` again: the second form with that same halved time, not a full one;
-  - `Shift+U` from the first form: base and "Exhausted"; then `U` does nothing for 180 seconds;
+- [x] Without graphics, on `test-save`, with the commands sent directly:
+  - up twice: "Super Saiyan", then "Super Saiyan 2"; a third time does nothing;
+  - up after 60 seconds: the second form lasts about 30 seconds, not 90;
+  - down from the second form: back to the first with half of the time left and without "Exhausted";
+  - up again: the second form with that same halved time, not a full one;
+  - down from the first form: base and "Exhausted"; then going up does nothing for 180 seconds;
   - a form that runs out: base and "Exhausted", also from the second form;
-  - save and load in the second form: same form, same time left.
-- [ ] Commit.
+  - save and load in the second form: same form, same time left, then "Exhausted".
+- [ ] In game:
+  - `Shift+U` goes down one form and never goes up by mistake;
+  - the glow is stronger in the second form, and not too bright at night.
+- [x] Commit.
 
 ## Stage 7: unlock by kills
 

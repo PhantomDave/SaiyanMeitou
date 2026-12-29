@@ -2,7 +2,5 @@ using Meitou.Simulation;
 
 namespace SaiyanMeitou;
 
-sealed record TransformCommand(CharacterId Who) : SimCommand
-{
-
-}
+sealed record TransformCommand(CharacterId Who, int Step) : SimCommand
+{ }

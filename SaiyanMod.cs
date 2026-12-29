@@ -21,16 +21,23 @@ public sealed class SaiyanMod : IMod
                         .Select(r => r.StringId)
                         .ToHashSet();
 
-        var super = c.AddStatusEffect(new StatusEffect("saiyan.meitou.super", "Super Saiyan")
+        StatusEffect Form(string id, string name, float bonus, float hunger) => c.AddStatusEffect(new StatusEffect(id, name)
         {
             Tone = StatusEffectTone.Good,
             Terms =
-            [
-                new StatusEffectTerm(ModifierTarget.Of(StatsEnumerated.Strength), ModifierOp.Scale, 0.25f),
-                new StatusEffectTerm(ModifierTarget.Of(StatsEnumerated.MartialArts), ModifierOp.Scale, 0.25f),
-                new StatusEffectTerm(ModifierTarget.Of(BodyNumber.RunSpeed), ModifierOp.Scale, 0.25f),
-            ],
+        [
+            new StatusEffectTerm(ModifierTarget.Of(StatsEnumerated.Strength), ModifierOp.Scale, bonus),
+            new StatusEffectTerm(ModifierTarget.Of(StatsEnumerated.MartialArts), ModifierOp.Scale, bonus),
+            new StatusEffectTerm(ModifierTarget.Of(BodyNumber.RunSpeed), ModifierOp.Scale, 0.25f),
+            new StatusEffectTerm(ModifierTarget.Of(BodyNumber.HungerRate), ModifierOp.Multiply, hunger),
+        ],
         });
+
+        StatusEffect[] forms =
+        [
+            Form("saiyan.meitou.super", "Super Saiyan", bonus: 0.25f, hunger: 1.5f),
+            Form("saiyan.meitou.super2", "Super Saiyan 2", bonus: 0.5f, hunger: 2.5f),
+        ];
 
         var tired = c.AddStatusEffect(new StatusEffect("saiyan.meitou.tired", "Exhausted")
         {
@@ -39,21 +46,27 @@ public sealed class SaiyanMod : IMod
         });
 
 
-        c.AddKeyAction("transform", "Saiyan Transformation", k =>
+        void AddStep(string name, string label, int step, Binding key) => c.AddKeyAction(name, label, k =>
         {
             foreach (var id in k.Selected)
-                k.Enqueue(new TransformCommand(id) { Tick = k.Tick });
-        }, Binding.Of(Key.U));
+                k.Enqueue(new TransformCommand(id, step) { Tick = k.Tick });
+        }, key);
+
+        AddStep("transform", "Saiyan Transformation: up", +1, Binding.Of(Key.U));
+        AddStep("transform-down", "Saiyan Transformation: down", -1, Binding.Of(Key.U).With(KeyModifiers.Shift));
 
 
 
-        c.AddFrame(_ =>
+        c.AddFrame(frame =>
         {
-            foreach (var id in _system?.Active ?? [])
-                c.Glow(GlowTarget.Character(id), new Vector3(1f, 0.8f, 0.2f), seconds: 1f, strength: 0.5f);
+            // 0 at night, 1 by day, gradual at dawn and dusk: a full glow is too bright in the dark
+            float day = (float)frame.Snapshot.Clock.ToGameClock().DaylightFactor;
+            float strength = float.Lerp(0.125f, 0.5f, day);
+
+            foreach (var tuple in _system?.Active ?? [])
+                c.Glow(GlowTarget.Character(tuple.Id), new Vector3(1f, 0.8f, 0.2f), seconds: 1f, strength * tuple.Form);
         });
 
-
-        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(ids, super, tired, c.Log), SystemAnchor.End);
+        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(ids, forms, tired, c.Log), SystemAnchor.End);
     }
 }
