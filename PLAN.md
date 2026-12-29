@@ -1,6 +1,6 @@
 # Saiyan transformation for Meitou: plan
 
-**Goal:** a key transforms the selected Saiyans for 90 seconds, with bonuses and a golden aura, then leaves them exhausted for 180. Stages 0-4 are version 0.1.0. Stages 5-12 are the next version: a second form, a key to step down, unlocking by kills, a level that makes transformations last longer, permanent forms earned with kills and time, Zenkai, different values for pure and hybrid Saiyans, sounds and golden hair.
+**Goal:** a key transforms the selected Saiyans for 90 seconds, with bonuses and a golden aura, then leaves them exhausted for 180. Stages 0-4 are version 0.1.0. Stages 5-12 are version 0.2.0: a second form, a key to step down, unlocking by kills, a level that makes transformations last longer, permanent forms earned with kills and time, Zenkai, different values for pure and hybrid Saiyans, sounds and golden hair.
 
 **Architecture:** a separate mod, a C# DLL plus a `.mod` with no records. The key queues a command, a simulation system validates it and applies a status effect, and the interface draws the aura from the list of active characters. Meitou's status effects handle duration and bonuses, and are already part of its saves.
 
@@ -1243,7 +1243,7 @@ The record already holds the original colour, so rebuilding is enough. For a cha
 ## Release
 
 - [ ] Check determinism as in stage 3.4.
-- [ ] Update the README, raise `version` in `mod/meitou.json` and follow "Release an update" in the README.
+- [x] Update the README, raise `version` in `mod/meitou.json` and follow "Release an update" in the README.
 
 ## Out of scope
 

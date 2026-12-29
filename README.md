@@ -15,7 +15,7 @@ Hair turns golden while transformed. The colour in your save does not change.
 
 The stats window shows kills, level and what is locked, unlocked or permanent, under "Saiyan".
 
-Version 0.1.0 has only the first form, for 90 seconds and without unlocking. The rest comes with the next release.
+**Updating from 0.1.0:** your saves keep working, but Super Saiyan must now be unlocked with kills, and the count starts from zero.
 
 It works for pure and hybrid Saiyans of your own squad, in single player.
 
