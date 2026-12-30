@@ -63,10 +63,14 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 
         c.AddKeyAction("kamehameha", "Saiyan: Kamehameha at the mouse target", k =>
         {
-            if (k.Frame?.Hovered is not { } target) return;
+            if (k.Frame?.Hovered is not { } target)
+            {
+                k.Frame?.Notify("Kamehameha: put the mouse over a target");
+                return;
+            }
             foreach (var id in k.Selected)
                 k.Enqueue(new KamehamehaCommand(id, target) { Tick = k.Tick });
-        }, Binding.Of(Key.K));
+        }, Binding.Of(Key.G)); // a default the game already uses is dropped with only a line in log.txt: K is Put Down
 
 
 

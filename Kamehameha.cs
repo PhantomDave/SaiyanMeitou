@@ -34,34 +34,31 @@ sealed class Kamehameha(SaiyanSystem saiyans) : IWorldReady, ICombatHitObserver
 
     void Fire(World world, CharacterId who, CharacterId target)
     {
-        if (!world.Characters.TryResolveNext(who, out int me) || world.Characters.Cold(me) is not { Medical.Incapacitated: false } shooter) return;
-        if (!world.Characters.TryResolveNext(target, out int foe) || world.Characters.Cold(foe) is not { Medical.Dead: false } victim) return;
-        if (victim.Faction == shooter.Faction || world.SystemOf<CombatSystem>() is not { } combat) return;
+        if (Shoot(world, who, target) is { } refusal) SaiyanSystem.Say(world, who, refusal);
+    }
 
+    // null when the shot is off, otherwise why not
+    string? Shoot(World world, CharacterId who, CharacterId target)
+    {
+        if (!world.Characters.TryResolveNext(who, out int me) || world.Characters.Cold(me) is not { Medical.Incapacitated: false } shooter) return null;
         int form = saiyans.Active.FirstOrDefault(a => a.Id == who).Form;
-        if (form == 0)
-        {
-            SaiyanSystem.Say(world, who, "I need to transform first.");
-            return;
-        }
+        if (form == 0) return "I need to transform first.";
+
+        if (!world.Characters.TryResolveNext(target, out int foe) || world.Characters.Cold(foe) is not { Medical.Dead: false } victim) return "They are already dead.";
+        if (victim.Faction == shooter.Faction) return "Not at one of us!";
+        if (world.SystemOf<CombatSystem>() is not { } combat) return "No fighting in this world.";
         // in debug mode anyone outside the squad will do: test-save has few enemies at hand
-        if (!SaiyanSystem.Debug && !combat.IsEnemyOf(world, foe, victim, me, shooter.Faction)) return;
+        if (!SaiyanSystem.Debug && !combat.IsEnemyOf(world, foe, victim, me, shooter.Faction)) return "They are not my enemy.";
 
         Vector3 hands = world.Characters.Next[me].Position + Chest;
-        if (CombatSystem.GunAim(world, foe, hands, Speed) is not { } aim || aim == hands) return;
-        if (Vector3.Distance(hands, aim) > Range)
-        {
-            SaiyanSystem.Say(world, who, "Too far.");
-            return;
-        }
-        if (!combat.GunLineClear(world, me, foe, hands, aim, Range))
-        {
-            SaiyanSystem.Say(world, who, "Something is in the way.");
-            return;
-        }
+        if (CombatSystem.GunAim(world, foe, hands, Speed) is not { } aim || aim == hands) return "I can't aim at them.";
+        if (Vector3.Distance(hands, aim) > Range) return "Too far.";
+        if (!combat.GunLineClear(world, me, foe, hands, aim, Range)) return "Something is in the way.";
 
         int shot = combat.ModShot(world, new ModBolt(me, foe, hands, Vector3.Normalize(aim - hands), Speed, Range, Damage[Math.Min(form, Damage.Length) - 1]));
-        if (shot >= 0) _shots[shot] = (hands, null);
+        if (shot < 0) return "It did not come out.";
+        _shots[shot] = (hands, null);
+        return null;
     }
 
     const double Fade = 0.5; // seconds the beam stays after the shot has landed
