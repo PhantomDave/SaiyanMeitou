@@ -3,5 +3,6 @@
   "version": "0.2.1",
   "apiVersion": 2,
   "assemblies": ["SaiyanMeitou.dll"],
-  "entry": "SaiyanMeitou.SaiyanMod"
+  "entry": "SaiyanMeitou.SaiyanMod",
+  "characterSurface": { "file": "brows.glsl" }
 }

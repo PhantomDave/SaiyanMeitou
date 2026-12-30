@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Numerics;
 using Meitou.Data.Characters;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
@@ -12,6 +14,9 @@ namespace SaiyanMeitou;
 sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, PopulationData data,
     Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver
 {
+    // for testing, test.sh turns it on: every form open and permanent, no waiting for exhaustion or Zenkai
+    public static readonly bool Debug = Environment.GetEnvironmentVariable("SAIYAN_DEBUG") == "1";
+
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
 
@@ -137,6 +142,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (!world.Characters.TryResolveNext(tuple.Id, out int slot) || world.Characters.Cold(slot) is not { } who)
             {
                 _golden.Remove(tuple.Id);
+                ShowBrows(tuple.Id);
                 continue;
             }
 
@@ -152,7 +158,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (forms[tuple.Form - 1].On(world, tuple.Id) is not null)
             {
                 still.Add(tuple);
-                GoldenHair(tuple.Id, who);
+                GoldenHair(tuple.Id, who, tuple.Form);
                 if (world.Tick % 30 == 0)
                 {
                     string key = Goals[tuple.Form - 1].TimeKey;
@@ -191,7 +197,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             // back on their feet
             Set(world, id, Coma, 0);
             int hour = (int)world.GameHours;
-            if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
+            if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24 && !Debug) continue;
             Set(world, id, ZenkaiAt, (int)Math.Ceiling(world.GameHours)); // rounded up, so the wait is never under 24 hours
 
             foreach (var (stat, row) in SaiyanStats.Zenkai)
@@ -206,6 +212,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     bool MayRise(World world, CharacterId id, SaiyanRace race, int next)
     {
+        if (Debug) return true;
         if (tired.On(world, id) is not null) return false;
 
         int kills = KillsOf(world, id), level = LevelOf(world, id);
@@ -252,7 +259,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     // a permanent form makes the ones below it permanent too
     static bool Mastered(World world, CharacterId id, int form) =>
-        Goals.Skip(form - 1).Any(g => Get(world, id, g.TimeKey) >= g.Seconds && KillsOf(world, id) >= g.Kills);
+        Debug || Goals.Skip(form - 1).Any(g => Get(world, id, g.TimeKey) >= g.Seconds && KillsOf(world, id) >= g.Kills);
 
     static double SecondsOf(World world, CharacterId id, int form)
     {
@@ -298,20 +305,30 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     // hue, saturation and brightness sliders of the character editor, 0 to 100
     static readonly (string Slider, float Value)[] Gold = [("Hair Colour", 13), ("Hair Saturation", 80), ("Hair Brightness", 100)];
 
-    // the golden look made for each character: Meitou makes a new one by itself, for example when clothes change
-    readonly Dictionary<CharacterId, CharacterAppearance?> _golden = [];
+    // Super Saiyan 3 wears a hairstyle of Kenshi's own data, long spikes swept back
+    const int LongHairForm = 3;
+    const string HairStyle = "hair style", LongHair = "59442-Ark Haircuts.mod";
 
-    // The look is not saved, the sliders are: they are golden only while the look is rebuilt, so no save ever holds them.
-    void GoldenHair(CharacterId id, CharacterCold who)
+    // the golden look made for each character: Meitou makes a new one by itself, for example when clothes change
+    readonly Dictionary<CharacterId, (CharacterAppearance? Look, bool Long)> _golden = [];
+
+    // what brows.glsl gets for each character that has been a Super Saiyan 3: the interface thread reads it
+    public ConcurrentDictionary<CharacterId, Vector4> Faces { get; } = [];
+
+    // The look is not saved, the sliders and the hairstyle are: they are changed only while the look is rebuilt, so no save ever holds the change.
+    void GoldenHair(CharacterId id, CharacterCold who, int form)
     {
-        if (_golden.TryGetValue(id, out var last) && ReferenceEquals(last, who.Appearance)) return;
+        bool longHair = form == LongHairForm;
+        if (_golden.TryGetValue(id, out var last) && ReferenceEquals(last.Look, who.Appearance) && last.Long == longHair) return;
 
         if (who.Appearance?.Loadout?.Appearance.Record is { } body)
         {
             var before = Gold.Select(g => body.Floats.TryGetValue(g.Slider, out float v) ? v : (float?)null).ToArray();
+            string? style = body.Strings.TryGetValue(HairStyle, out string? s) ? s : null;
             try
             {
                 foreach (var (slider, value) in Gold) body.Floats[slider] = value;
+                if (longHair) body.Strings[HairStyle] = LongHair;
                 CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
             }
             finally
@@ -319,13 +336,24 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
                 for (int i = 0; i < Gold.Length; i++)
                     if (before[i] is { } v) body.Floats[Gold[i].Slider] = v;
                     else body.Floats.Remove(Gold[i].Slider);
+                if (style is not null) body.Strings[HairStyle] = style;
+                else body.Strings.Remove(HairStyle);
             }
         }
-        _golden[id] = who.Appearance;
+        _golden[id] = (who.Appearance, longHair);
+
+        if (longHair) Faces[id] = SaiyanFace.WithoutBrows(who.Appearance);
+        else ShowBrows(id);
+    }
+
+    void ShowBrows(CharacterId id)
+    {
+        if (Faces.ContainsKey(id)) Faces[id] = default;
     }
 
     void RestoreHair(CharacterId id, CharacterCold who)
     {
+        ShowBrows(id);
         if (_golden.Remove(id)) CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
     }
 
@@ -339,11 +367,11 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             int kills = KillsOf(world, id), level = LevelOf(world, id);
             SaiyanStats.Kills.Set(stats, kills + Get(world, id, Knockouts) % KnockoutsPerKill / (float)KnockoutsPerKill);
             SaiyanStats.Level.Set(stats, (kills + Get(world, id, Mastery)) / 10f);
-            SaiyanStats.Forms[0].Set(stats, kills < race.KillsToUnlock ? (float)kills / race.KillsToUnlock : 1 + TowardPermanent(world, id, 1));
+            SaiyanStats.Forms[0].Set(stats, Mastered(world, id, 1) ? 2 : kills < race.KillsToUnlock ? (float)kills / race.KillsToUnlock : 1 + TowardPermanent(world, id, 1));
             for (int form = 2; form <= Goals.Length; form++)
             {
                 int needed = Goals[form - 1].Level;
-                SaiyanStats.Forms[form - 1].Set(stats, level < needed ? (float)level / needed : 1 + TowardPermanent(world, id, form));
+                SaiyanStats.Forms[form - 1].Set(stats, Mastered(world, id, form) ? 2 : level < needed ? (float)level / needed : 1 + TowardPermanent(world, id, form));
             }
         }
     }
@@ -351,7 +379,6 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     // 0 to 1: the requirement that is further behind decides
     static float TowardPermanent(World world, CharacterId id, int form)
     {
-        if (Mastered(world, id, form)) return 1;
         var goal = Goals[form - 1];
         float time = (float)Get(world, id, goal.TimeKey) / goal.Seconds, kills = (float)KillsOf(world, id) / goal.Kills;
         return Math.Min(1, Math.Min(time, kills));

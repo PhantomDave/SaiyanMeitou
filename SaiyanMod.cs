@@ -1,4 +1,5 @@
 using System.Numerics;
+using Meitou.Data.Characters;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Game.Host.Input;
@@ -16,6 +17,7 @@ public sealed class SaiyanMod : IMod
     public void Initialize(ModContext c)
     {
         c.Log("Initialized");
+        if (SaiyanSystem.Debug) c.Log("Debug mode: every form is open and permanent");
         var races = c.Data.OfType(FcsRecordType.Race)
                           .Where(r => r.BaseName.Contains("Saiyan"))
                           .ToDictionary(r => r.StringId, r => r.StringId == "1535101-Saiyan Race.mod" ? SaiyanRace.Hybrid : SaiyanRace.Pure);
@@ -57,8 +59,19 @@ public sealed class SaiyanMod : IMod
 
 
 
+        // null when brows.glsl was not installed: then the eyebrows stay
+        var surface = c.CharacterSurface;
+        surface?.Mark(ask => ask.MeshPath.Contains("saiyan_", StringComparison.OrdinalIgnoreCase));
+
         c.AddFrame(frame =>
         {
+            foreach (var (id, face) in _system?.Faces ?? [])
+            {
+                // the bare body is no worn item, and the documentation does not say which of the two it answers to
+                surface?.SetValue(id, AttachSlot.None, face);
+                surface?.SetValue(id, AttachSlot.Body, face);
+            }
+
             // 0 at night, 1 by day, gradual at dawn and dusk: a full glow is too bright in the dark
             float day = (float)frame.Snapshot.Clock.ToGameClock().DaylightFactor;
             float strength = float.Lerp(0.125f, 0.5f, day);
