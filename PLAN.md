@@ -1,10 +1,8 @@
 # Saiyan transformation for Meitou: plan
 
-Versions 0.1.0 to 0.2.1 are done: the transformation, Super Saiyan 2, unlocking by kills, levels, permanent forms, Zenkai, pure and hybrid values, sounds and golden hair. The steps that built them are in the git history of this file.
+Versions 0.1.0 to 1.0.0 are done: the transformation up to Super Saiyan 3, unlocking by kills, levels, permanent forms, Zenkai and its rows, pure and hybrid values, sounds, golden hair and the hairstyles. The steps that built them are in the git history of this file.
 
-Super Saiyan 3 and the Zenkai rows are written but not released: they will be 0.3.0.
-
-What is left: the [checks in game](#checks-in-game), then [release 0.3.0](#release-030).
+What is left: the [checks in game](#checks-in-game) that nobody has ticked yet. What they turn up goes into a 1.0.x.
 
 **Base:** .NET 11, `Meitou.References` 0.57.0. Documentation: [modding.md](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md), [status effects](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding-status-effects.md).
 
@@ -123,7 +121,7 @@ They are in players' saves or settings: the status effect ids, the ids of the ro
 - Near death is Kenshi's recovery coma, `Medical.Coma`: a plain knockout does not set it. The mod looks once a second, because `IKnockoutObserver` does not say whether there was a coma.
 - `ZenkaiAt` is read without `Get`, which would turn "never" into hour 0 and block the first Zenkai of a new game.
 - `Gain` gives experience, not levels. Kenshi's curve shrinks it as the stat grows: with 2, a Saiyan with 25 Strength gained 1.1 levels in the scripted test, and near 100 the gain is almost nothing.
-- The three "Zenkai" rows are the only record of the levels gained: Meitou saves them with the character, so they need no key in `Ready`. They start from 0.3.0, because nothing recorded the gains before.
+- The three "Zenkai" rows are the only record of the levels gained: Meitou saves them with the character, so they need no key in `Ready`. They start from 1.0.0, because nothing recorded the gains before.
 - Each gain is measured with `stats.Stored`, by its name the skill without the bonuses of effects. The reference assemblies cannot show what it does: the check below settles it.
 - A coma during the 24 hours of waiting gives nothing and is not kept for later.
 
@@ -237,11 +235,6 @@ KENSHI_PATH=$(cat kenshi-path.txt) \
 ```
 
 Expected: `PASS`. Keep `--mod`: without it the tool checks the mods enabled in your normal list, and if SaiyanMeitou is not there the `PASS` says nothing about it. The line `running the code of SaiyanMeitou` confirms that it was loaded.
-
-## Release 0.3.0
-
-- [ ] Finish the checks in game, determinism included.
-- [ ] Raise `version` in `mod/meitou.json` and follow "Release an update" in the README.
 
 ## Out of scope
 
