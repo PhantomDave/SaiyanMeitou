@@ -22,7 +22,7 @@ static class SaiyanStats
         Row("ssj3", "Super Saiyan 3", Stages, "1: level 15", "2: 600 kills and 6 hours in this form"),
     ];
 
-    const string FromZenkai = "Levels gained from Zenkai since version 0.3.0. They are already part of the skill.";
+    const string FromZenkai = "Levels gained from Zenkai. They are already part of the skill.";
 
     // these rows are the only record of the gains: Meitou saves them with the character
     public static readonly (StatsEnumerated Stat, ModSkill Row)[] Zenkai =
