@@ -14,7 +14,7 @@ Select your Saiyans: `U` goes up one form, `Shift+U` goes down one (both rebinda
 - **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours, Super Saiyan 3 with 600 kills and 6 hours. A permanent form makes the ones below it permanent too. While a form is running out, moving to another one keeps the timer: return to base to have the permanent one again.
 - **Zenkai**: a Saiyan who recovers from a coma gains some strength, toughness and martial arts, at most once every 24 game hours. Pure Saiyans gain more. The stats window shows the levels gained this way.
 
-Hair turns golden while transformed. A Super Saiyan 3 also has long hair and no eyebrows, on the heads that come with Saiyan Race. The look in your save does not change.
+Hair turns golden and changes shape while transformed. Choose Goku, Vegeta, Trunks, Gohan or Broly among the hairstyles of the character editor, for men and women, and each has its own Super Saiyan and Super Saiyan 2. Any other hairstyle turns into Goku's. Super Saiyan 3 is the same for everyone: long hair down the back and, on the heads that come with Saiyan Race, no eyebrows. Transforming does not change the look in your save. Before removing the mod, give those who wear one of its five hairstyles another one.
 
 The stats window shows kills, level and what is locked, unlocked or permanent, and the Zenkai gains, under "Saiyan".
 
@@ -42,6 +42,10 @@ dotnet build
 
 `test.sh` also needs Saiyan Race Game Starts. [PLAN.md](PLAN.md) explains how the mod works and what comes next.
 
+### Change the hairstyles
+
+`hair/styles.py` describes every lock of hair, `hair/build.py` turns it into the meshes of `mod/hair` with Blender's Python module. The first lines of both explain how.
+
 ### Release an update
 
 1. Raise `version` in `mod/meitou.json`, commit and push.
@@ -50,7 +54,7 @@ dotnet build
 
 ## AI disclosure
 
-The documentation, preview image and sounds were made with AI. The code was written by me with AI assistance.
+The documentation, preview image, sounds and hair models were made with AI. The code was written by me with AI assistance.
 
 ## License
 
