@@ -52,6 +52,9 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         });
 
 
+        // only the wait between two Kamehamehas
+        var drained = c.AddStatusEffect(new StatusEffect("saiyan.meitou.drained", "Drained") { Tone = StatusEffectTone.Bad });
+
         void AddStep(string name, string label, int step, Binding key) => c.AddKeyAction(name, label, k =>
         {
             foreach (var id in k.Selected)
@@ -98,7 +101,7 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
         c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
-        c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!), SystemAnchor.End);
+        c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!, drained), SystemAnchor.End);
         c.AddFrame(frame => _kamehameha?.Draw(c, frame));
     }
 }

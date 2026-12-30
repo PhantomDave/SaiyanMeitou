@@ -19,6 +19,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
+    public int FormOf(CharacterId id) => _active.FirstOrDefault(a => a.Id == id).Form;
 
     const string Mastery = "saiyan transformations";
     const string Kills = "saiyan kills", Knockouts = "saiyan knockouts"; // read them with KillsOf
@@ -235,7 +236,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     static int KillsOf(World world, CharacterId id) =>
         Get(world, id, Kills) + Get(world, id, Knockouts) / KnockoutsPerKill;
 
-    static int LevelOf(World world, CharacterId id) =>
+    public static int LevelOf(World world, CharacterId id) =>
         (KillsOf(world, id) + Get(world, id, Mastery)) / 10;
 
     void AddKill(World world, CharacterId id, SaiyanRace race, string key, bool wasDowned = false)

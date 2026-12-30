@@ -53,6 +53,17 @@ Why these rules hold together:
 
 The first two rows are the minimum: about 20 and 24 transformations, each followed by 180 seconds of exhaustion, with the kills coming in evenly. The last two are closer to normal play. All rows assume that the kills keep up, and that is the open question: at 1x, a third of the time transformed means about 20 killing blows an hour by the same character. If you make fewer, the kills decide how long it takes, not the hours.
 
+**Kamehameha**, on `G`, all numbers still to confirm by playing:
+
+| Value          | Initial                                                                          |
+| -------------- | -------------------------------------------------------------------------------- |
+| Who            | transformed Saiyans of level 3                                                   |
+| Damage         | 80, 120, 180 by form; half to enemies within 4 metres of whoever is struck       |
+| Range, charge  | 60 metres, 2 seconds                                                             |
+| Cost           | 15 hunger and 60 seconds of "Drained"; refused below 150 hunger                  |
+
+For comparison, an Eagle's Cross does 50 to 100 and a harpoon turret 75. It costs no time of the form, or a permanent form would shoot for free.
+
 ## Constraints
 
 - Do not copy or change Saiyan Race's files, models or textures: its author requires permission, also for changes made with generative AI.
@@ -144,6 +155,14 @@ Meitou has no function to change hair colour. The look is built from the charact
 - `SaiyanFace.cs` holds the skin colour next to the brows of each of the ten heads, measured on their textures. The game shades the skin as texture x (1 - `SkinToneParameter`), and so does the mod. A head that is not in the list keeps its eyebrows.
 - Meitou checks the shader file as text: it may not hold the words `uniform`, `in`, `out` or `discard`, so avoid them in comments too. A shader that fails is left out with a line in `log.txt`, and the eyebrows stay.
 
+### Kamehameha
+
+- The shot is Meitou's own bolt (`CombatSystem.ModShot`, which needs `apiVersion` 10): walls, armour, crime and kills follow a crossbow's rules. The blast is one more bolt, straight down, for each enemy around, so it does too.
+- The beam is only drawn, between the hands and the bolt. At close range the bolt lands before any frame shows it, so the hit gives the end of the beam.
+- A default key that the game already uses is dropped with one line in `log.txt`. A key's label has 48 characters at most, or the mod does not start.
+- `ModFrame.Seconds` is the length of one frame, not the time: what fades on the screen needs its own clock.
+- Meitou does not tell a system about a bolt that ends on a wall: it does not explode.
+
 ### Sounds
 
 16-bit PCM, 20 seconds at most. The repository and the Workshop page are public: use only sounds you made or whose licence allows it.
@@ -222,6 +241,14 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 
 - [ ] The eyebrows go away in the third form and come back after it. If they stay, look for `brows.glsl` in `log.txt`. If the patch of skin is lighter or darker than the face, correct the colour in `SaiyanFace.cs`.
 - [ ] Look at the face by day, at night and in the portrait, and with a helmet on.
+
+**Kamehameha**, with `SAIYAN_DEBUG=0` for level, hunger and waiting: debug mode skips all three and lets you aim at anyone outside the squad
+
+- [ ] The Saiyan turns to the target, a light grows in the hands for 2 seconds, and the beam leaves from there.
+- [ ] A group of enemies: those within 4 metres of the target are hurt too, and nobody else is.
+- [ ] Hunger goes down by 15, "Drained" shows for 60 seconds and stays after a load.
+- [ ] Knocked out during the charge: no shot, no cost.
+- [ ] A kill raises "Kills".
 
 **Determinism**
 
