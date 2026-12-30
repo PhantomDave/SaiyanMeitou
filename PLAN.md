@@ -61,6 +61,7 @@ The first two rows are the minimum: about 20 and 24 transformations, each follow
 | Damage         | 80, 120, 180 by form; half to enemies within 4 metres of whoever is struck       |
 | Range, charge  | 60 metres, 2 seconds                                                             |
 | Cost           | 15 hunger and 60 seconds of "Drained"; refused below 150 hunger                  |
+| While casting  | from the key until the beam is gone they stand still, and neither attack nor defend |
 
 For comparison, an Eagle's Cross does 50 to 100 and a harpoon turret 75. It costs no time of the form, or a permanent form would shoot for free.
 
@@ -161,7 +162,9 @@ Meitou has no function to change hair colour. The look is built from the charact
 - The beam is only drawn, between the hands and the bolt. At close range the bolt lands before any frame shows it, so the hit gives the end of the beam.
 - A default key that the game already uses is dropped with one line in `log.txt`. A key's label has 48 characters at most, or the mod does not start.
 - `ModFrame.Seconds` is the length of one frame, not the time: what fades on the screen needs its own clock.
-- Meitou does not tell a system about a bolt that ends on a wall: it does not explode.
+- Meitou does not tell a system about a bolt that ends on a wall: it does not explode, and the Saiyan is let go 1.5 seconds after the shot.
+- Meitou blames a player's shooter through the attack order they were given. Ours has none, so the mod charges the assault with `CrimeSystem.Assault` and lowers the relations itself (`Blame`).
+- The Saiyan is held with `CharacterCold.ModHold`, which Meitou does not save: a load always sets them free. Casting drops the orders they had.
 
 ### Sounds
 
@@ -242,12 +245,14 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] The eyebrows go away in the third form and come back after it. If they stay, look for `brows.glsl` in `log.txt`. If the patch of skin is lighter or darker than the face, correct the colour in `SaiyanFace.cs`.
 - [ ] Look at the face by day, at night and in the portrait, and with a helmet on.
 
-**Kamehameha**, with `SAIYAN_DEBUG=0` for level, hunger and waiting: debug mode skips all three and lets you aim at anyone outside the squad
+**Kamehameha**, with `SAIYAN_DEBUG=0` for level, waiting and the refusal below 150 hunger: debug mode skips all three and lets you aim at anyone outside the squad
 
 - [ ] The Saiyan turns to the target, a light grows in the hands for 2 seconds, and the beam leaves from there.
 - [ ] A group of enemies: those within 4 metres of the target are hurt too, and nobody else is.
 - [ ] Hunger goes down by 15, "Drained" shows for 60 seconds and stays after a load.
-- [ ] Knocked out during the charge: no shot, no cost.
+- [ ] The Saiyan stands still and does not block from the key until the beam is gone, saying KA, ME, HAME and HAAAAAAAAAAA with the shot. Then they obey again.
+- [ ] Knocked out during the charge: no shot, no cost, and they move again once awake. Same after a load during the charge, and if the target dies meanwhile.
+- [ ] Shooting someone neutral with witnesses around: the assault is reported, their faction's relations go down and they fight back.
 - [ ] A kill raises "Kills".
 
 **Determinism**

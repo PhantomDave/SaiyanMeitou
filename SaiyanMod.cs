@@ -101,7 +101,7 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
         c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
-        c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!, drained), SystemAnchor.End);
+        c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!, drained, c.Carrier(1)), SystemAnchor.End);
         c.AddFrame(frame => _kamehameha?.Draw(c, frame));
     }
 }

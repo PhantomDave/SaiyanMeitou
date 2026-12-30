@@ -1,17 +1,23 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Numerics;
+using Meitou.Data.Gameplay;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
+using Meitou.Simulation.Carriers;
 using Meitou.Simulation.Combat;
+using Meitou.Simulation.Factions;
+using Meitou.Simulation.Locks;
+using Meitou.Simulation.Player;
 
 namespace SaiyanMeitou;
 
 sealed record KamehamehaCommand(CharacterId Who, CharacterId Target) : SimCommand;
 
 // ponytail: no sound and no pose yet, they are the next step of the plan
-sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained) : IWorldReady, ICombatHitObserver
+sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, CarrierId holder)
+    : IWorldReady, ICombatHitObserver, ICombatEngageFilter, ICombatDefenceFilter
 {
     const float Speed = 600, Range = 600, BlastRadius = 40; // world units, 10 to a metre
     static readonly float[] Damage = [80, 120, 180]; // by form; the blast does half
@@ -21,23 +27,29 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained) : IWorldRead
 
     static readonly Vector3 Chest = new(0, 12, 0);
 
-    // replaced, never changed: the interface thread reads it. Not saved: a load during the charge loses the shot, which costs nothing yet.
-    volatile (CharacterId Who, CharacterId Target, double Since)[] _charging = [];
+    static readonly string[] Words = ["KA", "ME", "HAME"]; // spread over the charge, the last word goes with the shot
+
+    // From the key until the beam is gone the Saiyan stands still, neither attacking nor defending. Until is null during the charge.
+    sealed record Cast(CharacterId Who, CharacterId Target, double Since, int Said = 0, double? Until = null);
+
+    // Replaced, never changed: the interface thread and the combat threads read it.
+    // Not saved, and Meitou does not save the hold either: a load loses the shot, which costs nothing yet, and leaves nobody stuck.
+    volatile Cast[] _casts = [];
     double _seconds;
 
     // each shot of ours: where it started and, once it has struck someone, where. The interface thread draws the beam between the two.
     readonly ConcurrentDictionary<int, (Vector3 From, Vector3? Struck)> _shots = [];
 
-    // the main shots in flight, by number, and those that landed: HitResolved only writes them down, SlowWorld makes the blast
+    // our shots in flight, by number, with 0 for those of a blast, and those that landed: HitResolved only writes them down
     readonly Dictionary<int, float> _damageOf = [];
-    readonly List<(CharacterId Who, CharacterId Struck, Vector3 At, float Damage)> _blasts = [];
+    readonly List<(CharacterId Who, CharacterId Struck, Vector3 At, float Damage, bool Alive)> _hits = [];
 
     public void Ready(World world, bool fromSave)
     {
-        _charging = [];
+        _casts = [];
         _shots.Clear();
         _damageOf.Clear();
-        _blasts.Clear();
+        _hits.Clear();
     }
 
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
@@ -46,27 +58,62 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained) : IWorldRead
 
         foreach (var command in commands.OfType<KamehamehaCommand>())
         {
-            if (!Able(world, command.Who, out int me) || _charging.Any(c => c.Who == command.Who)) continue;
-            if (Refusal(world, me, command.Who, command.Target, out _, out _) is { } refusal) SaiyanSystem.Say(world, command.Who, refusal);
-            else _charging = [.. _charging, (command.Who, command.Target, _seconds)];
-        }
-
-        if (_charging.Length == 0) return;
-        var still = new List<(CharacterId, CharacterId, double)>();
-        foreach (var charge in _charging)
-        {
-            if (!Able(world, charge.Who, out int me)) continue; // knocked out or dead: no shot and no cost
-            if (_seconds - charge.Since >= ChargeSeconds)
+            if (!Able(world, command.Who, out int me) || Casting(command.Who)) continue;
+            var body = world.Characters.Cold(me)!;
+            if (body.ModHold is not null || body.Aboard is not null || body.InSomething != HeldState.None || !body.CarriedBy.IsNone) continue;
+            if (Refusal(world, me, command.Who, command.Target, out _, out _) is { } refusal)
             {
-                Fire(world, me, charge.Who, charge.Target);
+                SaiyanSystem.Say(world, command.Who, refusal);
                 continue;
             }
-            if (world.Characters.TryResolveNext(charge.Target, out int foe))
-                Face(world, me, world.Characters.Next[foe].Position - world.Characters.Next[me].Position);
-            still.Add(charge);
+            PlayerOrders.Stop(world, me, body); // also leaves the fight they are in
+            body.ModHold = new CharacterHold(holder);
+            _casts = [.. _casts, new Cast(command.Who, command.Target, _seconds)];
         }
-        _charging = [.. still];
+
+        if (_casts.Length == 0) return;
+        var still = new List<Cast>();
+        foreach (var cast in _casts)
+            if (Able(world, cast.Who, out int me) && Step(world, me, cast) is { } next) still.Add(next);
+            else Release(world, cast.Who); // also when knocked out or dead: during the charge that means no shot and no cost
+        _casts = [.. still];
     }
+
+    // null when it is over
+    Cast? Step(World world, int me, Cast cast)
+    {
+        if (cast.Until is { } until) return _seconds < until ? cast : null;
+
+        double charged = (_seconds - cast.Since) / ChargeSeconds;
+        if (charged >= 1)
+        {
+            if (!Fire(world, me, cast.Who, cast.Target)) return null;
+            SaiyanSystem.Say(world, cast.Who, "HAAAAAAAAAAA", 1.5f);
+            return cast with { Until = _seconds + Range / Speed + Fade }; // sooner if it strikes someone
+        }
+
+        if (world.Characters.TryResolveNext(cast.Target, out int foe))
+            Face(world, me, world.Characters.Next[foe].Position - world.Characters.Next[me].Position);
+        if (cast.Said >= Words.Length || charged * Words.Length < cast.Said) return cast;
+        SaiyanSystem.Say(world, cast.Who, Words[cast.Said]);
+        return cast with { Said = cast.Said + 1 };
+    }
+
+    void Release(World world, CharacterId who)
+    {
+        if (world.Characters.TryResolveNext(who, out int me) && world.Characters.Cold(me) is { } body && body.ModHold?.By == holder) body.ModHold = null;
+    }
+
+    bool Casting(CharacterId who)
+    {
+        foreach (var cast in _casts)
+            if (cast.Who == who) return true;
+        return false;
+    }
+
+    // asked from any thread: they only read
+    public bool Allows(World world, in EngageAsk ask) => !Casting(ask.Attacker);
+    public int Defence(World world, in DefenceChoiceAsk ask) => Casting(ask.Defender) ? -1 : ask.Technique; // -1: neither blocks nor dodges
 
     static bool Able(World world, CharacterId who, out int slot) =>
         world.Characters.TryResolveNext(who, out slot) && world.Characters.Cold(slot) is { Medical.Incapacitated: false };
@@ -103,12 +150,12 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained) : IWorldRead
         return combat.GunLineClear(world, me, foe, chest, aim, Range) ? null : "Something is in the way.";
     }
 
-    void Fire(World world, int me, CharacterId who, CharacterId target)
+    bool Fire(World world, int me, CharacterId who, CharacterId target)
     {
         if (Refusal(world, me, who, target, out int foe, out var aim) is { } refusal)
         {
             SaiyanSystem.Say(world, who, refusal);
-            return;
+            return false;
         }
 
         Vector3 chest = world.Characters.Next[me].Position + Chest, way = aim - chest;
@@ -116,19 +163,24 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained) : IWorldRead
         // the hands are held out in front, but never past a target at arm's length
         Vector3 hands = chest + Vector3.Normalize(way) * Math.Min(6, way.Length() / 3);
         float damage = Damage[Math.Min(saiyans.FormOf(who), Damage.Length) - 1];
-        int shot = world.SystemOf<CombatSystem>()!.ModShot(world, new ModBolt(me, foe, hands, Vector3.Normalize(way), Speed, Range, damage) { TracerLength = 1 });
-        if (shot < 0) return;
+        var combat = world.SystemOf<CombatSystem>()!;
+        int shot = combat.ModShot(world, new ModBolt(me, foe, hands, Vector3.Normalize(way), Speed, Range, damage) { TracerLength = 1 });
+        if (shot < 0) return false;
 
         _shots[shot] = (hands, null);
         _damageOf[shot] = damage;
         drained.Apply(world, who, WaitSeconds / World.SecondsPerGameHour);
-        if (!SaiyanSystem.Debug) world.Characters.Cold(me)!.Medical!.Hunger -= Hunger;
+        var medical = world.Characters.Cold(me)!.Medical!;
+        medical.Hunger = Math.Max(0, medical.Hunger - Hunger); // debug mode may start below LeastHunger
+        // Meitou takes a player's bolt for the result of an attack order, which is where it charges the assault
+        combat.Crimes?.Assault(world, me, foe, world.Characters.Cold(foe)!.InCombat);
+        return true;
     }
 
     public void HitResolved(World world, in CombatHit hit)
     {
         if (hit.Source != CombatHitSource.Projectile || !_damageOf.Remove(hit.Sequence, out float damage)) return;
-        _blasts.Add((hit.Attacker, hit.Victim, hit.VictimPosition, damage / 2));
+        _hits.Add((hit.Attacker, hit.Victim, hit.VictimPosition, damage / 2, hit.VictimWasAlive));
         // at close range the shot lands before any frame shows it in flight
         if (_shots.TryGetValue(hit.Sequence, out var shot)) _shots[hit.Sequence] = (shot.From, hit.VictimPosition + Chest);
     }
@@ -137,20 +189,38 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained) : IWorldRead
     // ponytail: only a shot that strikes someone explodes. Meitou does not tell a system about one that ends on a wall.
     public void SlowWorld(World world)
     {
-        if (_blasts.Count == 0) return;
+        if (_hits.Count == 0) return;
         var combat = world.SystemOf<CombatSystem>()!;
-        foreach (var (who, struck, at, damage) in _blasts)
+        foreach (var (who, struck, at, damage, alive) in _hits)
         {
             if (!world.Characters.TryResolveNext(who, out int me) || world.Characters.Cold(me) is not { } shooter) continue;
+            if (alive) Blame(world, combat, me, who, struck);
+            if (damage == 0) continue;
+
+            _casts = [.. _casts.Select(c => c.Who == who && c.Until is { } until ? c with { Until = Math.Min(until, _seconds + Fade) } : c)];
             for (int i = 0; i < world.Characters.HighWater; i++)
             {
                 if (i == me || world.Characters.Cold(i) is not { Medical.Dead: false } other || world.Characters.IdOf(i) == struck) continue;
                 Vector3 place = world.Characters.Next[i].Position;
                 if (Vector3.Distance(place, at) > BlastRadius || !combat.IsEnemyOf(world, i, other, me, shooter.Faction)) continue;
-                combat.ModShot(world, new ModBolt(me, i, place + Chest, -Vector3.UnitY, Speed, BlastRadius, damage) { TracerLength = 1 });
+                int shot = combat.ModShot(world, new ModBolt(me, i, place + Chest, -Vector3.UnitY, Speed, BlastRadius, damage) { TracerLength = 1 });
+                if (shot >= 0) _damageOf[shot] = 0;
             }
         }
-        _blasts.Clear();
+        _hits.Clear();
+    }
+
+    // Meitou lowers a faction's relations only for the blows of someone whose task is to attack, and a Saiyan held still has no task.
+    // This adds the two events it leaves out. The ones for a death it sends by itself.
+    static void Blame(World world, CombatSystem combat, int me, CharacterId who, CharacterId struck)
+    {
+        if (combat.Deeds is not { } deeds || !world.Characters.TryResolveNext(struck, out int foe) || world.Characters.Cold(foe) is not { } victim) return;
+        int mine = world.Characters.Cold(me)!.Faction;
+        float weight = deeds.Weight(world, foe);
+        if (weight == 0 || victim.Faction == mine) return;
+        PlayerRelations.Event(world, deeds.Relations, victim.Faction, mine, RelationEventKind.Hit, weight, who, struck);
+        if (victim.Medical is { Incapacitated: true } or { Dead: true })
+            PlayerRelations.Event(world, deeds.Relations, victim.Faction, mine, RelationEventKind.Knockout, weight, who, struck);
     }
 
     const double Fade = 0.5; // seconds the beam stays after the shot has landed
@@ -173,7 +243,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained) : IWorldRead
         _world = frame.WorldNumber;
         double now = _clock.Elapsed.TotalSeconds;
 
-        var charging = _charging;
+        var charging = _casts.Where(x => x.Until is null).ToArray();
         foreach (var who in _balls.Keys)
             if (!charging.Any(x => x.Who == who)) _balls.Remove(who);
         if (charging.Length > 0)
