@@ -46,7 +46,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         world.SaveFields.SetInt(id, CharacterSaveRecord.Stats, key, value);
 
     // nobody speaks while dead or knocked out
-    static void Say(World world, CharacterId id, string text)
+    public static void Say(World world, CharacterId id, string text)
     {
         if (world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { Medical.Incapacitated: false })
             world.SystemOf<DialogueSystem>()?.Say(world, id, text);

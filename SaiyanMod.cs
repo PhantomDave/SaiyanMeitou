@@ -13,6 +13,7 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 {
 
     volatile SaiyanSystem? _system;
+    volatile Kamehameha? _kamehameha;
 
     // before Initialize, while the game data is read
     public void EditData(ModDataContext c) => SaiyanHair.AddTo(c);
@@ -60,6 +61,13 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         AddStep("transform", "Saiyan Transformation: up", +1, Binding.Of(Key.U));
         AddStep("transform-down", "Saiyan Transformation: down", -1, Binding.Of(Key.U).With(KeyModifiers.Shift));
 
+        c.AddKeyAction("kamehameha", "Saiyan: Kamehameha at the character under the mouse", k =>
+        {
+            if (k.Frame?.Hovered is not { } target) return;
+            foreach (var id in k.Selected)
+                k.Enqueue(new KamehamehaCommand(id, target) { Tick = k.Tick });
+        }, Binding.Of(Key.K));
+
 
 
         // null when brows.glsl was not installed: then the eyebrows stay
@@ -86,5 +94,7 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
         c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
+        c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!), SystemAnchor.End);
+        c.AddFrame(frame => _kamehameha?.Draw(c, frame));
     }
 }

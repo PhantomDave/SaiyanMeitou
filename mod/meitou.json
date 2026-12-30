@@ -1,7 +1,7 @@
 {
   "id": "saiyan.meitou",
   "version": "1.0.0",
-  "apiVersion": 2,
+  "apiVersion": 10,
   "gameVersion": ">=0.57.0",
   "assemblies": ["SaiyanMeitou.dll"],
   "entry": "SaiyanMeitou.SaiyanMod",
