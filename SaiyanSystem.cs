@@ -96,10 +96,13 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     }
 
 
-    // an NPC that comes back near the player keeps its form
-    public void Loaded(World world, in CharacterLoaded notice)
+    // an NPC that comes back near the player keeps its form. Here its id does not resolve yet: SlowWorld does the rest
+    public void Loaded(World world, in CharacterLoaded notice) => _loaded.Add(notice.Character);
+
+    readonly List<CharacterId> _loaded = [];
+
+    void KeepForm(World world, CharacterId id)
     {
-        CharacterId id = notice.Character;
         if (_active.All(a => a.Id != id) && world.Characters.TryResolveNext(id, out int slot)
             && world.Characters.Cold(slot) is { Stats: { } stats } && FormOn(stats) is > 0 and var form)
             _active = [.. _active, (id, form)];
@@ -122,6 +125,9 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     public void SlowWorld(World world)
     {
+        foreach (var id in _loaded) KeepForm(world, id);
+        _loaded.Clear();
+
         foreach (var victim in _wounds.Select(w => w.Victim).Distinct()) RiseNpc(world, victim);
 
         foreach (var id in _recruits) Set(world, id, Kills, Math.Max(VegetaKills, Get(world, id, Kills)));
@@ -355,7 +361,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     // hue, saturation and brightness sliders of the character editor, 0 to 100
     static readonly (string Slider, float Value)[] Gold = [("Hair Colour", 13), ("Hair Saturation", 80), ("Hair Brightness", 100)];
 
-    const string HairStyle = "hair style";
+    public const string HairStyle = "hair style";
 
     // the golden look made for each character: Meitou makes a new one by itself, for example when clothes change
     readonly Dictionary<CharacterId, (CharacterAppearance? Look, int Form)> _golden = [];

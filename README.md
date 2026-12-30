@@ -20,7 +20,17 @@ The stats window shows kills, level and what is locked, unlocked or permanent, a
 
 **Updating from 0.1.0:** your saves keep working, but Super Saiyan must now be unlocked with kills, and the count starts from zero.
 
-It works for pure and hybrid Saiyans of your own squad, in single player.
+The keys work for pure and hybrid Saiyans of your own squad, in single player.
+
+## Other Saiyans
+
+They appear also in games that you have already started.
+
+- **Saiyan Raiders**, a captain with two or three warriors, roam Stenn Desert, Spider Plains and the Great Desert. The captain becomes a Super Saiyan when wounded.
+- **Saiyan Elite**, a captain with one or two elites, roam the Ashlands, Sonorous Dark and the Pits. All of them become Super Saiyans when wounded, and the captain a Super Saiyan 2 below half health.
+- **Vegeta** waits east of Admag, in Stenn Desert, and fights only if a Saiyan challenges him or you attack him. If you lose he leaves you there. If you win and let him live, a Saiyan who has unlocked Super Saiyan can ask him to join. If he dies, he is gone for good.
+
+The two squads are hostile to everyone. An enemy's form lasts 90 seconds, then they are exhausted for 180.
 
 ## Install
 

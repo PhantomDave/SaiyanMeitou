@@ -2,7 +2,9 @@
 
 Versions 0.1.0 to 1.0.0 are done: the transformation up to Super Saiyan 3, unlocking by kills, levels, permanent forms, Zenkai and its rows, pure and hybrid values, sounds, golden hair and the hairstyles. The steps that built them are in the git history of this file.
 
-What is left: the [checks in game](#checks-in-game) that nobody has ticked yet. What they turn up goes into a 1.0.x.
+1.1 adds the Saiyans of the world: roaming squads that transform, and Vegeta.
+
+What is left: the [checks in game](#checks-in-game) that nobody has ticked yet. What they turn up goes into a patch release.
 
 **Base:** .NET 11, `Meitou.References` 0.57.0. Documentation: [modding.md](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md), [status effects](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding-status-effects.md).
 
@@ -33,6 +35,18 @@ The bonus of the third form continues the doubling, and its requirements continu
 | Hours           | of play at 1x speed: 3600 seconds of simulation, not hours of Kenshi's clock                            |
 | Kills           | the character's total, in any form or in none; the same number for all forms                            |
 | Zenkai          | 2 XP (pure) or 1 XP (hybrid) to 3 stats, at most once every 24 game hours                               |
+
+**The other Saiyans.** All their skills have the same value, which already counts the race's bonus:
+
+| Who                  | Skills | Transforms                                        |
+| -------------------- | ------ | ------------------------------------------------- |
+| Saiyan Warrior       | 40     | never                                             |
+| Saiyan Captain       | 55     | Super Saiyan when wounded                         |
+| Saiyan Elite         | 70     | Super Saiyan when wounded                         |
+| Saiyan Elite Captain | 75     | the same, then Super Saiyan 2 at half health      |
+| Vegeta               | 85     | the same, then Super Saiyan 2 at half health      |
+
+A form of theirs always starts with its full 90 seconds, also when it follows another one, then 180 seconds of exhaustion. It never becomes permanent, and they have no kills, level or Zenkai. "Half health" looks at the worst vital part. Each kind of squad is about one roaming squad in twenty of its regions. Vegeta joins with 50 kills, which is level 5: Super Saiyan 2 is open and nothing is permanent.
 
 Why these rules hold together:
 
@@ -87,7 +101,7 @@ What the code does not say by itself:
 
 ### Ids that must never change
 
-They are in players' saves or settings: the status effect ids, the ids of the rows in `SaiyanStats`, the keys passed to `SaveFields`, the tag key `saiyan.meitou` and the action names `transform` and `transform-down`.
+They are in players' saves or settings: the ids of the records in `SaiyanNpcs` and `SaiyanHair`, the status effect ids, the ids of the rows in `SaiyanStats`, the keys passed to `SaveFields`, the tag keys `saiyan.meitou` and `saiyan.meitou.beaten`, and the action names `transform` and `transform-down`.
 
 ### Forms
 
@@ -124,6 +138,23 @@ They are in players' saves or settings: the status effect ids, the ids of the ro
 - The three "Zenkai" rows are the only record of the levels gained: Meitou saves them with the character, so they need no key in `Ready`. They start from 1.0.0, because nothing recorded the gains before.
 - Each gain is measured with `stats.Stored`, by its name the skill without the bonuses of effects. The reference assemblies cannot show what it does: the check below settles it.
 - A coma during the 24 hours of waiting gives nothing and is not kept for later.
+
+### Other Saiyans
+
+- `SaiyanNpcs.cs` adds every record in Meitou's data phase. To give another enemy a form, or put another unique character on the map, add a line to `Rises`, `Places` or `Hair`: nothing else needs to change.
+- Kenshi multiplies the skills of a new character by the race's bonuses, so `Person` divides them first.
+- `Places` works in existing saves. A squad is skipped when its leader is already in `world.Uniques`, which also remembers the dead and the recruited, or when its tag is on a platoon. So its leader must be `unique`.
+- `SpawnPlatoon` answers -1 without a real home town, so `Place` gives the nearest one. The squad is held: off screen it does not travel.
+- `ICharacterLoadedObserver` is told of a character before its id resolves: note the id and act in `SlowWorld`.
+- After a fight two squads stay enemies for hours. `EndDuels` makes both sides forget as soon as Vegeta stands and nobody fights him, or the player's squad would attack him again before he can speak.
+- The dialogue codes 1100 to 1109 are for Vegeta. A line without replies shows as a bubble and does not open the conversation window.
+
+**Trying it without playing:** Meitou runs without a window and takes commands on a port. Spawn a `npc_elite_captain-SaiyanMeitou.mod` near the squad and order an attack.
+
+```bash
+MeitouClient --no-gpu --low-end --mods-cfg test-mods.cfg --load <save> --control-port 48100
+# then, on the port, one line each: "1 help", "2 spawn-at <x> <z> npc_elite_captain-SaiyanMeitou.mod --aggro", "3 world --near <x> <z>"
+```
 
 ### Hair
 
@@ -198,6 +229,14 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] A second Zenkai, 24 game hours later, adds to the first.
 - [ ] Save and load twice: the rows stay. If they do not, keep the gains in `SaveFields` like the other numbers.
 - [ ] Mu stays at 0.
+
+**Other Saiyans.** Checked without a window on Meitou 0.59.2: the forms and their times, Vegeta in an old save, both ends of the duel, the four things he says, recruiting, death, and saving at each step. Left to see and to judge:
+
+- [ ] A wounded captain gets golden hair, the aura and the sound, and loses them at the end.
+- [ ] Walk far away from a transformed enemy and come back: still golden, with less time left.
+- [ ] Vegeta has his own hair and stands on open ground.
+- [ ] A Super Saiyan with good skills beats Vegeta, a beginner does not. If not, change his 85 in `SaiyanNpcs.cs`.
+- [ ] You meet Saiyan squads now and then, not at every step. If not, change the weights of `Roam`.
 
 **Golden hair**
 
