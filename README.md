@@ -37,7 +37,7 @@ dotnet build
 ./test.sh                                                 # Linux: starts Meitou on test-save with only the needed mods
 ```
 
-`test.sh` also needs Saiyan Race Game Starts. [PLAN.md](PLAN.md) explains how the mod works, step by step.
+`test.sh` also needs Saiyan Race Game Starts. [PLAN.md](PLAN.md) explains how the mod works and what comes next.
 
 ### Release an update
 
