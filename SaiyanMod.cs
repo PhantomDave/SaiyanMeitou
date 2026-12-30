@@ -61,7 +61,7 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         AddStep("transform", "Saiyan Transformation: up", +1, Binding.Of(Key.U));
         AddStep("transform-down", "Saiyan Transformation: down", -1, Binding.Of(Key.U).With(KeyModifiers.Shift));
 
-        c.AddKeyAction("kamehameha", "Saiyan: Kamehameha at the character under the mouse", k =>
+        c.AddKeyAction("kamehameha", "Saiyan: Kamehameha at the mouse target", k =>
         {
             if (k.Frame?.Hovered is not { } target) return;
             foreach (var id in k.Selected)
