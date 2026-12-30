@@ -131,6 +131,13 @@ They are in players' saves or settings: the status effect ids, the ids of the ro
 
 Meitou has no function to change hair colour. The look is built from the character's sliders: the mod changes them, has the look rebuilt and puts them back at once, so no save ever holds the golden values. Meitou also rebuilds the look by itself, for example when clothes change: a new `Appearance` object means that the hair must be coloured again.
 
+### Super Saiyan 3's face
+
+- **Long hair:** the hairstyle is the string `hair style` in the same record as the sliders, and it is changed and put back in the same way. `59442-Ark Haircuts.mod` is a hairstyle of Kenshi's own data, despite its name, with a mesh for men and one for women. To try another, change `LongHair` in `SaiyanSystem.cs`.
+- **Eyebrows:** they are painted on Saiyan Race's head textures, which must not be copied or changed. `LookTint` cannot hide them, because it keeps the brightness. So `mod/brows.glsl`, a Meitou character surface hook, covers them with skin colour while the face is drawn, and no file is touched.
+- `SaiyanFace.cs` holds the skin colour next to the brows of each of the ten heads, measured on their textures. The game shades the skin as texture x (1 - `SkinToneParameter`), and so does the mod. A head that is not in the list keeps its eyebrows.
+- Meitou checks the shader file as text: it may not hold the words `uniform`, `in`, `out` or `discard`, so avoid them in comments too. A shader that fails is left out with a line in `log.txt`, and the eyebrows stay.
+
 ### Sounds
 
 16-bit PCM, 20 seconds at most. The repository and the Workshop page are public: use only sounds you made or whose licence allows it.
@@ -194,6 +201,13 @@ Run `dotnet build`, then `./test.sh`. The dev console (`Insert`, or `Ctrl` and t
 - [ ] **Save while transformed, disable SaiyanMeitou, load:** the hair must have the original colour. If it is golden, remove the golden hair and write here what went wrong.
 - [ ] Load the same save with the mod: golden, then normal at the end.
 
+**Super Saiyan 3's face**
+
+- [ ] The hair becomes long and golden in the third form, goes back to the character's own style in the second, and to its own colour at base. Try a man and a woman.
+- [ ] The eyebrows go away in the third form and come back after it. If they stay, look for `brows.glsl` in `log.txt`. If the patch of skin is lighter or darker than the face, correct the colour in `SaiyanFace.cs`.
+- [ ] Look at the face by day, at night and in the portrait, and with a helmet on.
+- [ ] Save in the third form, disable SaiyanMeitou, load: the original hairstyle.
+
 **Determinism**
 
 - [ ] `meitou-tools` loads a save three times and compares the world tick by tick. Use a save made halfway through a transformation, better with at least 64 characters in the world: below that number threading mistakes do not show.
@@ -214,4 +228,4 @@ Expected: `PASS`. Keep `--mod`: without it the tool checks the mods enabled in y
 
 ## Out of scope
 
-Super Saiyan 3's long hair (Meitou can recolour hair by the sliders the mod uses, but changing the hairstyle has not been tried), particles, the Great Ape and the tail as a weak point. For the last two Meitou offers no full moon a mod can read, no ready-made way to change a character's body, and Saiyan Race's tail is not a separate body part.
+Particles, the Great Ape and the tail as a weak point. For the last two Meitou offers no full moon a mod can read, no ready-made way to change a character's body, and Saiyan Race's tail is not a separate body part.

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Numerics;
 using Meitou.Data.Characters;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
@@ -137,6 +139,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (!world.Characters.TryResolveNext(tuple.Id, out int slot) || world.Characters.Cold(slot) is not { } who)
             {
                 _golden.Remove(tuple.Id);
+                ShowBrows(tuple.Id);
                 continue;
             }
 
@@ -152,7 +155,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (forms[tuple.Form - 1].On(world, tuple.Id) is not null)
             {
                 still.Add(tuple);
-                GoldenHair(tuple.Id, who);
+                GoldenHair(tuple.Id, who, tuple.Form);
                 if (world.Tick % 30 == 0)
                 {
                     string key = Goals[tuple.Form - 1].TimeKey;
@@ -298,20 +301,30 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     // hue, saturation and brightness sliders of the character editor, 0 to 100
     static readonly (string Slider, float Value)[] Gold = [("Hair Colour", 13), ("Hair Saturation", 80), ("Hair Brightness", 100)];
 
-    // the golden look made for each character: Meitou makes a new one by itself, for example when clothes change
-    readonly Dictionary<CharacterId, CharacterAppearance?> _golden = [];
+    // Super Saiyan 3 wears a hairstyle of Kenshi's own data, long spikes swept back
+    const int LongHairForm = 3;
+    const string HairStyle = "hair style", LongHair = "59442-Ark Haircuts.mod";
 
-    // The look is not saved, the sliders are: they are golden only while the look is rebuilt, so no save ever holds them.
-    void GoldenHair(CharacterId id, CharacterCold who)
+    // the golden look made for each character: Meitou makes a new one by itself, for example when clothes change
+    readonly Dictionary<CharacterId, (CharacterAppearance? Look, bool Long)> _golden = [];
+
+    // what brows.glsl gets for each character that has been a Super Saiyan 3: the interface thread reads it
+    public ConcurrentDictionary<CharacterId, Vector4> Faces { get; } = [];
+
+    // The look is not saved, the sliders and the hairstyle are: they are changed only while the look is rebuilt, so no save ever holds the change.
+    void GoldenHair(CharacterId id, CharacterCold who, int form)
     {
-        if (_golden.TryGetValue(id, out var last) && ReferenceEquals(last, who.Appearance)) return;
+        bool longHair = form == LongHairForm;
+        if (_golden.TryGetValue(id, out var last) && ReferenceEquals(last.Look, who.Appearance) && last.Long == longHair) return;
 
         if (who.Appearance?.Loadout?.Appearance.Record is { } body)
         {
             var before = Gold.Select(g => body.Floats.TryGetValue(g.Slider, out float v) ? v : (float?)null).ToArray();
+            string? style = body.Strings.TryGetValue(HairStyle, out string? s) ? s : null;
             try
             {
                 foreach (var (slider, value) in Gold) body.Floats[slider] = value;
+                if (longHair) body.Strings[HairStyle] = LongHair;
                 CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
             }
             finally
@@ -319,13 +332,24 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
                 for (int i = 0; i < Gold.Length; i++)
                     if (before[i] is { } v) body.Floats[Gold[i].Slider] = v;
                     else body.Floats.Remove(Gold[i].Slider);
+                if (style is not null) body.Strings[HairStyle] = style;
+                else body.Strings.Remove(HairStyle);
             }
         }
-        _golden[id] = who.Appearance;
+        _golden[id] = (who.Appearance, longHair);
+
+        if (longHair) Faces[id] = SaiyanFace.WithoutBrows(who.Appearance);
+        else ShowBrows(id);
+    }
+
+    void ShowBrows(CharacterId id)
+    {
+        if (Faces.ContainsKey(id)) Faces[id] = default;
     }
 
     void RestoreHair(CharacterId id, CharacterCold who)
     {
+        ShowBrows(id);
         if (_golden.Remove(id)) CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
     }
 

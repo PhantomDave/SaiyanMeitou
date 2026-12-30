@@ -14,7 +14,7 @@ Select your Saiyans: `U` goes up one form, `Shift+U` goes down one (both rebinda
 - **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours, Super Saiyan 3 with 600 kills and 6 hours. A permanent form makes the ones below it permanent too. While a form is running out, moving to another one keeps the timer: return to base to have the permanent one again.
 - **Zenkai**: a Saiyan who recovers from a coma gains some strength, toughness and martial arts, at most once every 24 game hours. Pure Saiyans gain more. The stats window shows the levels gained this way, counted from version 0.3.0.
 
-Hair turns golden while transformed. The colour in your save does not change.
+Hair turns golden while transformed. A Super Saiyan 3 also has long hair and no eyebrows, on the heads that come with Saiyan Race. The look in your save does not change.
 
 The stats window shows kills, level and what is locked, unlocked or permanent, and the Zenkai gains, under "Saiyan".
 
