@@ -15,8 +15,8 @@ namespace SaiyanMeitou;
 
 sealed record KamehamehaCommand(CharacterId Who, CharacterId Target) : SimCommand;
 
-// ponytail: no sound and no pose yet, they are the next step of the plan
-sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, CarrierId holder)
+// ponytail: no pose yet, it is the next step of the plan
+sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds sounds, CarrierId holder)
     : IWorldReady, ICombatHitObserver, ICombatEngageFilter, ICombatDefenceFilter
 {
     const float Speed = 600, Range = 600, BlastRadius = 40; // world units, 10 to a metre
@@ -30,7 +30,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, CarrierId ho
     static readonly string[] Words = ["KA", "ME", "HAME"]; // spread over the charge, the last word goes with the shot
 
     // From the key until the beam is gone the Saiyan stands still, neither attacking nor defending. Until is null during the charge.
-    sealed record Cast(CharacterId Who, CharacterId Target, double Since, int Said = 0, double? Until = null);
+    sealed record Cast(CharacterId Who, CharacterId Target, double Since, SoundHandle Hum, int Said = 0, double? Until = null);
 
     // Replaced, never changed: the interface thread and the combat threads read it.
     // Not saved, and Meitou does not save the hold either: a load loses the shot, which costs nothing yet, and leaves nobody stuck.
@@ -58,7 +58,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, CarrierId ho
 
         foreach (var command in commands.OfType<KamehamehaCommand>())
         {
-            if (!Able(world, command.Who, out int me) || Casting(command.Who)) continue;
+            if (!saiyans.IsSaiyan(world, command.Who) || !Able(world, command.Who, out int me) || Casting(command.Who)) continue;
             var body = world.Characters.Cold(me)!;
             if (body.ModHold is not null || body.Aboard is not null || body.InSomething != HeldState.None || !body.CarriedBy.IsNone) continue;
             if (Refusal(world, me, command.Who, command.Target, out _, out _) is { } refusal)
@@ -68,14 +68,14 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, CarrierId ho
             }
             PlayerOrders.Stop(world, me, body); // also leaves the fight they are in
             body.ModHold = new CharacterHold(holder);
-            _casts = [.. _casts, new Cast(command.Who, command.Target, _seconds)];
+            _casts = [.. _casts, new Cast(command.Who, command.Target, _seconds, sounds.Play(world, "kamehameha-charge.wav", command.Who))];
         }
 
         if (_casts.Length == 0) return;
         var still = new List<Cast>();
         foreach (var cast in _casts)
             if (Able(world, cast.Who, out int me) && Step(world, me, cast) is { } next) still.Add(next);
-            else Release(world, cast.Who); // also when knocked out or dead: during the charge that means no shot and no cost
+            else Release(world, cast); // also when knocked out or dead: during the charge that means no shot and no cost
         _casts = [.. still];
     }
 
@@ -88,6 +88,8 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, CarrierId ho
         if (charged >= 1)
         {
             if (!Fire(world, me, cast.Who, cast.Target)) return null;
+            cast.Hum.Stop(0.1f); // at 2x and 5x speed it would outlast the charge
+            sounds.Play(world, "kamehameha-fire.wav", cast.Who);
             SaiyanSystem.Say(world, cast.Who, "HAAAAAAAAAAA", 1.5f);
             return cast with { Until = _seconds + Range / Speed + Fade }; // sooner if it strikes someone
         }
@@ -99,9 +101,10 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, CarrierId ho
         return cast with { Said = cast.Said + 1 };
     }
 
-    void Release(World world, CharacterId who)
+    void Release(World world, Cast cast)
     {
-        if (world.Characters.TryResolveNext(who, out int me) && world.Characters.Cold(me) is { } body && body.ModHold?.By == holder) body.ModHold = null;
+        cast.Hum.Stop(0.1f);
+        if (world.Characters.TryResolveNext(cast.Who, out int me) && world.Characters.Cold(me) is { } body && body.ModHold?.By == holder) body.ModHold = null;
     }
 
     bool Casting(CharacterId who)
@@ -129,6 +132,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, CarrierId ho
         aim = default;
         foe = -1;
         var shooter = world.Characters.Cold(me)!;
+        if (target.IsNone) return "Who am I aiming at?";
         if (saiyans.FormOf(who) == 0) return "I need to transform first.";
         if (!SaiyanSystem.Debug)
         {

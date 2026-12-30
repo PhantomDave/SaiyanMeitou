@@ -170,6 +170,8 @@ Meitou has no function to change hair colour. The look is built from the charact
 
 16-bit PCM, 20 seconds at most. The repository and the Workshop page are public: use only sounds you made or whose licence allows it.
 
+Play them with `ModSounds.Play`, never with `PostSound` alone. Meitou's instant replay (Advanced settings, on by default) drops every mod's `.wav` in single player without a line in `log.txt`, in 0.57.0 and 0.59.2. The published 1.0.0 is affected: until an update, its players hear the sounds only with instant replay off.
+
 ## Checks in game
 
 Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form open and permanent, no block from exhaustion and no wait between Zenkai: right for the third form's face, the hair, the aura, the sounds and the Zenkai rows. For everything about unlocking, timers, exhaustion, kills and levels, use `SAIYAN_DEBUG=0 ./test.sh`. The dev console (`Insert`, or `Ctrl` and the backquote key) has `heal`. The debug menu (`F10`) has a row under Combat that damages characters.
@@ -180,7 +182,7 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] Save and load halfway through: it resumes with the time left, then exhaustion follows.
 - [ ] Death while transformed: no exhaustion.
 - [ ] The aura stays on after deselecting, goes off when the transformation ends, and is absent after loading another game.
-- [ ] Both sounds play, get quieter from afar and follow the effects slider. Loading a save made while transformed does not repeat the first one.
+- [ ] Both sounds play with instant replay on, get quieter from afar and follow the effects slider. Loading a save made while transformed does not repeat the first one.
 
 **Kills**
 
@@ -251,6 +253,8 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] A group of enemies: those within 4 metres of the target are hurt too, and nobody else is.
 - [ ] Hunger goes down by 15, "Drained" shows for 60 seconds and stays after a load.
 - [ ] The Saiyan stands still and does not block from the key until the beam is gone, saying KA, ME, HAME and HAAAAAAAAAAA with the shot. Then they obey again.
+- [ ] A hum climbs during the charge and stops with it, also after a knock-out and at 5x speed. The shot has its own sound.
+- [ ] `G` on Mu, the Greenlander: nothing at all.
 - [ ] Knocked out during the charge: no shot, no cost, and they move again once awake. Same after a load during the charge, and if the target dies meanwhile.
 - [ ] Shooting someone neutral with witnesses around: the assault is reported, their faction's relations go down and they fight back.
 - [ ] A kill raises "Kills".

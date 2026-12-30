@@ -66,13 +66,8 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 
         c.AddKeyAction("kamehameha", "Saiyan: Kamehameha at the mouse target", k =>
         {
-            if (k.Frame?.Hovered is not { } target)
-            {
-                k.Frame?.Notify("Kamehameha: put the mouse over a target");
-                return;
-            }
             foreach (var id in k.Selected)
-                k.Enqueue(new KamehamehaCommand(id, target) { Tick = k.Tick });
+                k.Enqueue(new KamehamehaCommand(id, k.Frame?.Hovered ?? CharacterId.None) { Tick = k.Tick });
         }, Binding.Of(Key.G)); // a default the game already uses is dropped with only a line in log.txt: K is Put Down
 
 
@@ -100,8 +95,9 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
-        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
-        c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!, drained, c.Carrier(1)), SystemAnchor.End);
+        var sounds = new ModSounds(c);
+        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, sounds, c.Log), SystemAnchor.End);
+        c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!, drained, sounds, c.Carrier(1)), SystemAnchor.End);
         c.AddFrame(frame => _kamehameha?.Draw(c, frame));
     }
 }
