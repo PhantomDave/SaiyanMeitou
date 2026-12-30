@@ -10,7 +10,7 @@ static class SaiyanHair
     static readonly string[] Families = ["Goku", "Vegeta", "Trunks", "Gohan", "Broly"];
 
     // in players' saves: do not change it
-    static string Id(string style) => $"{style}-SaiyanMeitou.mod";
+    public static string Id(string style) => $"{style}-SaiyanMeitou.mod";
 
     // what a hairstyle becomes in a form, 1 to 3
     public static string For(string? style, int form)

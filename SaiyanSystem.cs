@@ -6,13 +6,14 @@ using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Combat;
 using Meitou.Simulation.Dialogue;
+using Meitou.Simulation.Factions;
 using Meitou.Simulation.Population;
 using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
 sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, PopulationData data,
-    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver
+    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver, ICharacterLoadedObserver, IRecruitObserver
 {
     // for testing, test.sh turns it on: every form open and permanent, no waiting for exhaustion or Zenkai
     public static readonly bool Debug = Environment.GetEnvironmentVariable("SAIYAN_DEBUG") == "1";
@@ -95,8 +96,37 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     }
 
 
+    // an NPC that comes back near the player keeps its form
+    public void Loaded(World world, in CharacterLoaded notice)
+    {
+        CharacterId id = notice.Character;
+        if (_active.All(a => a.Id != id) && world.Characters.TryResolveNext(id, out int slot)
+            && world.Characters.Cold(slot) is { Stats: { } stats } && FormOn(stats) is > 0 and var form)
+            _active = [.. _active, (id, form)];
+    }
+
+    // an enemy that was just wounded: it goes to the form its health asks for
+    void RiseNpc(World world, CharacterId id)
+    {
+        if (!world.Characters.TryResolveNext(id, out int slot)) return;
+        if (world.Characters.Cold(slot) is not { IsPlayer: false, Stats: { } stats, Medical: { Dead: false, Incapacitated: false } medical } who) return;
+
+        int form = FormOn(stats), next = SaiyanNpcs.FormAt(who.RecordId, medical.Parts.Where(p => p.IsVital).Min(p => p.Fraction));
+        if (next <= form || tired.On(world, id) is not null) return;
+        // ran out in this tick: the loop below has yet to exhaust it
+        if (form == 0 && _active.Any(a => a.Id == id)) return;
+
+        ChangeForm(world, id, form, next);
+        play("power-up.wav", id);
+    }
+
     public void SlowWorld(World world)
     {
+        foreach (var victim in _wounds.Select(w => w.Victim).Distinct()) RiseNpc(world, victim);
+
+        foreach (var id in _recruits) Set(world, id, Kills, Math.Max(VegetaKills, Get(world, id, Kills)));
+        _recruits.Clear();
+
         // remember on each victim the last Saiyan who wounded it: the tag is saved with the game and goes away with the victim
         foreach (var (by, victim, knockout) in _wounds)
         {
@@ -159,7 +189,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             {
                 still.Add(tuple);
                 GoldenHair(tuple.Id, who, tuple.Form);
-                if (world.Tick % 30 == 0)
+                if (world.Tick % 30 == 0 && RaceOf(who) is not null)
                 {
                     string key = Goals[tuple.Form - 1].TimeKey;
                     Set(world, tuple.Id, key, Get(world, tuple.Id, key) + 1);
@@ -168,9 +198,12 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             }
 
             // alive, but the form has run out
-            AddPoint(world, tuple.Id, Mastery);
             tired.Apply(world, tuple.Id, 180 / World.SecondsPerGameHour);
-            SayProgress(world, tuple.Id, tuple.Form);
+            if (RaceOf(who) is not null)
+            {
+                AddPoint(world, tuple.Id, Mastery);
+                SayProgress(world, tuple.Id, tuple.Form);
+            }
             play("power-down.wav", tuple.Id);
             RestoreHair(tuple.Id, who);
         }
@@ -225,6 +258,22 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         return false;
     }
 
+    const int VegetaKills = 50; // what he brings when he joins: level 5, which opens Super Saiyan 2
+
+    readonly List<CharacterId> _recruits = [];
+
+    // observers may not change the world either
+    public void RecruitChanged(World world, in RecruitChange change)
+    {
+        if (change.Joined && world.Characters.TryResolveNext(change.Character, out int slot) && world.Characters.Cold(slot)?.RecordId == SaiyanNpcs.Vegeta)
+            _recruits.Add(change.Character);
+    }
+
+    public int Standing(World world, CharacterId who, CharacterId vegeta) =>
+        Saiyan(world, who) is not { } saiyan ? SaiyanNpcs.Stranger :
+        !SaiyanNpcSystem.WasBeaten(world, vegeta) ? SaiyanNpcs.Challenger :
+        Debug || KillsOf(world, who) >= saiyan.Race.KillsToUnlock ? SaiyanNpcs.SuperWinner : SaiyanNpcs.Winner;
+
     int FormOn(CharacterStats stats)
     {
         for (int form = forms.Count; form > 0; form--)
@@ -278,13 +327,14 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     void ChangeForm(World world, CharacterId id, int form, int next)
     {
+        bool player = Saiyan(world, id) is not null; // an enemy's forms always start full, and never become permanent
         double left = 1; // share of its time the old form still had
         bool timed = false; // the old form was running out
         if (form > 0)
         {
             var old = forms[form - 1].On(world, id)!.Value;
             timed = !old.Forever;
-            if (timed) left = Math.Min(1, old.TicksLeft * world.TickSeconds / SecondsOf(world, id, form));
+            if (timed && player) left = Math.Min(1, old.TicksLeft * world.TickSeconds / SecondsOf(world, id, form));
             if (next < form) left /= 2; // stepping down costs half of the time left
             forms[form - 1].Remove(world, id);
         }
@@ -293,7 +343,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         if (next > 0)
         {
             // a timed form stays timed until base, or going down and up again would refill the form above
-            bool forever = Mastered(world, id, next) && !timed;
+            bool forever = player && !timed && Mastered(world, id, next);
             double seconds = forever ? double.PositiveInfinity : SecondsOf(world, id, next) * left;
             forms[next - 1].Apply(world, id, seconds / World.SecondsPerGameHour);
             _active = [.. _active, (id, next)];

@@ -15,7 +15,11 @@ public sealed class SaiyanMod : IMod, IModDataPhase
     volatile SaiyanSystem? _system;
 
     // before Initialize, while the game data is read
-    public void EditData(ModDataContext c) => SaiyanHair.AddTo(c);
+    public void EditData(ModDataContext c)
+    {
+        SaiyanHair.AddTo(c);
+        SaiyanNpcs.AddTo(c);
+    }
 
     public void Initialize(ModContext c)
     {
@@ -85,6 +89,9 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
+        c.AddDialogueCondition(SaiyanNpcs.StandingCode, check => check.Compare(_system?.Standing(check.World, check.Subject, check.Speaker) ?? SaiyanNpcs.Stranger));
+
+        c.AddSystem("saiyan npcs", _ => new SaiyanNpcSystem(c.Population), SystemAnchor.End);
         c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
     }
 }
