@@ -11,7 +11,7 @@ using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
-sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, PopulationData data,
+sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, BossSystem bosses, PopulationData data,
     Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver
 {
     // for testing, test.sh turns it on: every form open and permanent, no waiting for exhaustion or Zenkai
@@ -25,12 +25,15 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     const int KnockoutsPerKill = 3;
     const string Coma = "saiyan coma", ZenkaiAt = "saiyan zenkai"; // 1 from the coma to the reward, game hour of the last reward
 
-    // the level that opens each form (the first one opens by kills), and what it needs to become permanent
+    // the level that opens each form (the first one opens by kills, those of a boss by beating it) and from which it lasts longer,
+    // and what it needs to become permanent
     static readonly (string Name, int Level, string TimeKey, int Seconds, int Kills)[] Goals =
     [
         ("Super Saiyan", 0, "saiyan seconds 1", 2 * 3600, 120),
         ("Super Saiyan 2", 5, "saiyan seconds 2", 4 * 3600, 300),
         ("Super Saiyan 3", 15, "saiyan seconds 3", 6 * 3600, 600),
+        ("Super Saiyan God", 20, "saiyan seconds 4", 8 * 3600, 1000),
+        ("Super Saiyan Blue", 25, "saiyan seconds 5", 10 * 3600, 1500),
     ];
 
     SaiyanRace? RaceOf(CharacterCold? who) =>
@@ -216,7 +219,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         if (tired.On(world, id) is not null) return false;
 
         int kills = KillsOf(world, id), level = LevelOf(world, id);
-        string? refusal =
+        string? refusal = BossSystem.Holding(next) is { } boss ? bosses.Opened(next) ? null : boss.Hint :
             next == 1 && kills < race.KillsToUnlock ? $"Not strong enough yet: {kills} of {race.KillsToUnlock} kills." :
             level < Goals[next - 1].Level ? $"I can't go further yet: level {level} of {Goals[next - 1].Level}." : null;
         if (refusal is null) return true;
@@ -302,8 +305,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         if (next < form) SayProgress(world, id, form);
     }
 
-    // hue, saturation and brightness sliders of the character editor, 0 to 100
-    static readonly (string Slider, float Value)[] Gold = [("Hair Colour", 13), ("Hair Saturation", 80), ("Hair Brightness", 100)];
+    static readonly string[] Sliders = ["Hair Colour", "Hair Saturation", "Hair Brightness"];
 
     const string HairStyle = "hair style";
 
@@ -320,19 +322,20 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
         if (who.Appearance?.Loadout?.Appearance.Record is { } body)
         {
-            var before = Gold.Select(g => body.Floats.TryGetValue(g.Slider, out float v) ? v : (float?)null).ToArray();
+            var before = Sliders.Select(g => body.Floats.TryGetValue(g, out float v) ? v : (float?)null).ToArray();
             string? style = body.Strings.TryGetValue(HairStyle, out string? s) ? s : null;
             try
             {
-                foreach (var (slider, value) in Gold) body.Floats[slider] = value;
-                body.Strings[HairStyle] = SaiyanHair.For(style, form);
+                var (hue, saturation, brightness) = SaiyanHair.Colour(form);
+                (body.Floats[Sliders[0]], body.Floats[Sliders[1]], body.Floats[Sliders[2]]) = (hue, saturation, brightness);
+                if (SaiyanHair.For(style, form) is { } changed) body.Strings[HairStyle] = changed;
                 CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
             }
             finally
             {
-                for (int i = 0; i < Gold.Length; i++)
-                    if (before[i] is { } v) body.Floats[Gold[i].Slider] = v;
-                    else body.Floats.Remove(Gold[i].Slider);
+                for (int i = 0; i < Sliders.Length; i++)
+                    if (before[i] is { } v) body.Floats[Sliders[i]] = v;
+                    else body.Floats.Remove(Sliders[i]);
                 if (style is not null) body.Strings[HairStyle] = style;
                 else body.Strings.Remove(HairStyle);
             }
@@ -367,6 +370,11 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             SaiyanStats.Forms[0].Set(stats, Mastered(world, id, 1) ? 2 : kills < race.KillsToUnlock ? (float)kills / race.KillsToUnlock : 1 + TowardPermanent(world, id, 1));
             for (int form = 2; form <= Goals.Length; form++)
             {
+                if (BossSystem.Holding(form) is not null)
+                {
+                    SaiyanStats.Forms[form - 1].Set(stats, Mastered(world, id, form) ? 2 : bosses.Opened(form) ? 1 + TowardPermanent(world, id, form) : 0);
+                    continue;
+                }
                 int needed = Goals[form - 1].Level;
                 SaiyanStats.Forms[form - 1].Set(stats, Mastered(world, id, form) ? 2 : level < needed ? (float)level / needed : 1 + TowardPermanent(world, id, form));
             }

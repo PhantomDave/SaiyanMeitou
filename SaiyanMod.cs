@@ -15,7 +15,11 @@ public sealed class SaiyanMod : IMod, IModDataPhase
     volatile SaiyanSystem? _system;
 
     // before Initialize, while the game data is read
-    public void EditData(ModDataContext c) => SaiyanHair.AddTo(c);
+    public void EditData(ModDataContext c) 
+    {
+        SaiyanHair.AddTo(c);
+        SaiyanBoss.AddTo(c);
+    }
 
     public void Initialize(ModContext c)
     {
@@ -42,6 +46,8 @@ public sealed class SaiyanMod : IMod, IModDataPhase
             Form("saiyan.meitou.super", "Super Saiyan", bonus: 0.25f, hunger: 1.5f),
             Form("saiyan.meitou.super2", "Super Saiyan 2", bonus: 0.5f, hunger: 2.5f),
             Form("saiyan.meitou.super3", "Super Saiyan 3", bonus: 1f, hunger: 4f),
+            Form("saiyan.meitou.god", "Super Saiyan God", bonus: 1.25f, hunger: 3f),
+            Form("saiyan.meitou.blue", "Super Saiyan Blue", bonus: 1.5f, hunger: 5f),
         ];
 
         var tired = c.AddStatusEffect(new StatusEffect("saiyan.meitou.tired", "Exhausted")
@@ -50,6 +56,13 @@ public sealed class SaiyanMod : IMod, IModDataPhase
             Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.HungerRate), ModifierOp.Multiply, 2f)],
         });
 
+
+        // what makes each boss last against a transformed squad
+        StatusEffect[] guard = [.. SaiyanBoss.All.Select(b => c.AddStatusEffect(new StatusEffect($"saiyan.meitou.boss.{b.Key}", "Legendary body")
+        {
+            Tone = StatusEffectTone.Good,
+            Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.DamageTaken), ModifierOp.Multiply, b.DamageTaken)],
+        }))];
 
         void AddStep(string name, string label, int step, Binding key) => c.AddKeyAction(name, label, k =>
         {
@@ -80,11 +93,13 @@ public sealed class SaiyanMod : IMod, IModDataPhase
             float strength = float.Lerp(0.125f, 0.5f, day);
 
             foreach (var tuple in _system?.Active ?? [])
-                c.Glow(GlowTarget.Character(tuple.Id), new Vector3(1f, 0.8f, 0.2f), seconds: 1f, strength * tuple.Form);
+                c.Glow(GlowTarget.Character(tuple.Id), SaiyanHair.Glow(tuple.Form), seconds: 1f, strength * Math.Min(tuple.Form, 3));
         });
 
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
-        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
+        BossSystem? bosses = null;
+        c.AddSystem("saiyan bosses", _ => bosses = new BossSystem(races, guard, c.Log), SystemAnchor.End);
+        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, bosses!, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
     }
 }

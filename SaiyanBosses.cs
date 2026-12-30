@@ -1,0 +1,234 @@
+using Meitou.Data.Fcs;
+using Meitou.Data.Gameplay.Bodies;
+using Meitou.Modding;
+using Meitou.Simulation;
+using Meitou.Simulation.Bodies;
+using Meitou.Simulation.Combat;
+using Meitou.Simulation.Dialogue;
+
+namespace SaiyanMeitou;
+
+// An enemy placed on the map: beating it opens one form for the whole squad. Strength and martial arts are the ones in the fight, transformed.
+sealed record SaiyanBoss(string Key, string Name, string Hair, float Power, float Toughness, float DamageTaken, int Form, float FormBonus,
+    int Unlocks, float X, float Z, string Hint, string Greeting, string Accept, string AcceptReply, string Refuse, string RefuseReply, string Defeat)
+{
+    // in players' saves: do not change them
+    public string RecordId => $"boss_{Key}-SaiyanMeitou.mod";
+    public string SquadId => $"boss_{Key}_squad-SaiyanMeitou.mod";
+
+    public static readonly SaiyanBoss[] All =
+    [
+        new("broly", "Broly", "broly", Power: 165, Toughness: 100, DamageTaken: 0.3f, Form: 2, FormBonus: 0.5f, Unlocks: 4, X: -103968, Z: 6912,
+            Hint: "There is something beyond this. I feel a huge power in Vain.",
+            Greeting: "You smell like a Saiyan. The beasts here stopped fighting me long ago.",
+            Accept: "Then fight me.", AcceptReply: "Good. Don't break too soon.",
+            Refuse: "Not today.", RefuseReply: "Come back stronger. I will still be here.",
+            Defeat: "So warm... that is not rage. What are you?"),
+        new("black", "Goku Black", "goku", Power: 185, Toughness: 100, DamageTaken: 0.25f, Form: 5, FormBonus: 1.5f, Unlocks: 5, X: 86688, Z: 115776,
+            Hint: "There is something beyond this. I feel a dark power in the Ashlands.",
+            Greeting: "Look at this land. Mortals did this to it, and still you ask to be spared.",
+            Accept: "I'm not asking.", AcceptReply: "Then let me show you a god's colour.",
+            Refuse: "We're leaving.", RefuseReply: "Run. It changes nothing.",
+            Defeat: "A mortal... with that light..."),
+    ];
+
+    const string Pure = "1535099-Saiyan Race.mod";
+    public const string Faction = "boss_faction-SaiyanMeitou.mod";
+
+    static string Id(string name) => $"{name}-SaiyanMeitou.mod";
+    static FcsReference Ref(string id, int value = 0) => new(id, value, 0, 0);
+
+    public static void AddTo(ModDataContext c)
+    {
+        if (c.Data.Find(Pure) is not { } race)
+        {
+            c.LogError("Saiyan Race is missing: no Broly and no Goku Black");
+            return;
+        }
+
+        // neutral to everyone, until attacked
+        c.Add(Faction, FcsRecordType.Faction, "Saiyan legends").Ints["default relation"] = 0;
+
+        Action("boss_talk", "action name", 2);   // walk up and open the conversation
+        Action("boss_attack", "action name", 6); // attack, and chase
+        var isPlayer = Action("boss_is_player", "condition name", 36);
+        isPlayer.Ints["who"] = 1; // the one spoken to
+
+        // the race multiplies the starting skills
+        var multiplier = RaceData.From(race, c.Data);
+        foreach (var boss in All) boss.Add(c, multiplier);
+
+        FcsRecord Action(string id, string field, int code)
+        {
+            var action = c.Add(Id(id), FcsRecordType.DialogAction, id);
+            action.Ints[field] = code;
+            return action;
+        }
+    }
+
+    void Add(ModDataContext c, RaceData race)
+    {
+        var stats = c.Add(Id($"boss_{Key}_stats"), FcsRecordType.Stats, Name);
+        foreach (var stat in StatsInfo.RecordStats)
+        {
+            float value = stat switch
+            {
+                StatsEnumerated.Strength or StatsEnumerated.MartialArts => Power / (1 + FormBonus),
+                StatsEnumerated.Toughness => Toughness,
+                _ => 80,
+            };
+            stats.Floats[StatsInfo.FieldName(stat)!] = value / race.StatMultiplier(stat);
+        }
+
+        var who = c.Add(RecordId, FcsRecordType.Character, Name);
+        who.Ints["female chance"] = 0;
+        who.Ints["stats randomise"] = 0;
+        who.References["race"] = [Ref(Pure, 100)];
+        who.References["stats"] = [Ref(stats.StringId)];
+        who.References["dialogue package"] = [Ref(Id($"boss_{Key}_dialogue"))];
+
+        var squad = c.Add(SquadId, FcsRecordType.SquadTemplate, Name);
+        squad.Bools["dont multiply"] = true;
+        squad.References["leader"] = [Ref(RecordId, 1)];
+        squad.References["faction"] = [Ref(Faction)];
+
+        // on sight of the player they walk up (event 3), then the conversation opens (event 1)
+        var sight = Dialogue("sight", Line("sight", "You there.", effect: "boss_talk"));
+        sight.References["conditions"] = [Ref(Id("boss_is_player"), 1)];
+        sight.Ints["repetition limit"] = 2; // 6 hours
+
+        var talk = Dialogue("talk", Line("greeting", Greeting, null,
+            Line("accept", Accept, null, Line("accept_reply", AcceptReply, "boss_attack")),
+            Line("refuse", Refuse, null, Line("refuse_reply", RefuseReply))));
+
+        foreach (string choice in (string[])["accept", "refuse"]) lines[choice].Ints["speaker"] = 1; // the player
+
+        c.Add(Id($"boss_{Key}_dialogue"), FcsRecordType.DialoguePackage, Name).References["dialogs"] = [Ref(sight.StringId, 3), Ref(talk.StringId, 1)];
+
+        FcsRecord Dialogue(string id, FcsRecord line)
+        {
+            var root = c.Add(Id($"boss_{Key}_{id}"), FcsRecordType.Dialogue, $"{Name}: {id}");
+            root.Bools["monologue"] = true;
+            Always(root);
+            root.References["lines"] = [Ref(line.StringId)];
+            return root;
+        }
+
+        FcsRecord Line(string id, string text, string? effect = null, params FcsRecord[] next)
+        {
+            var line = lines[id] = c.Add(Id($"boss_{Key}_line_{id}"), FcsRecordType.DialogueLine, $"{Name}: {id}");
+            line.Strings["text0"] = text;
+            Always(line);
+            if (effect is not null) line.References["effects"] = [Ref(Id(effect))];
+            if (next.Length > 0) line.References["lines"] = [.. next.Select(n => Ref(n.StringId))];
+            return line;
+        }
+
+        static void Always(FcsRecord record) => record.Ints["chance permanent"] = record.Ints["chance temporary"] = 100;
+    }
+
+    readonly Dictionary<string, FcsRecord> lines = [];
+}
+
+// Watches the bosses: what they wear, who brings them down, what that opens.
+sealed class BossSystem(IReadOnlyDictionary<string, SaiyanRace> races, StatusEffect[] guard, Action<string> log)
+    : ITickSystem, ICombatHitObserver, IModSaveData, IStateHashed
+{
+    const int LastWords = 5 * 30; // ticks between the fall and the death
+
+    readonly bool[] _beaten = new bool[SaiyanBoss.All.Length];
+
+    // since when each lies beaten, in ticks
+    readonly Dictionary<CharacterId, long> _down = [];
+
+    const int FightTicks = 5 * 60 * 30; // a fall this long after the squad's last blow is not theirs
+
+    // the last of the player's side to hurt each boss, and when. Not saved: a boss that lies beaten in a save gets up again
+    readonly Dictionary<CharacterId, (CharacterId By, long Tick)> _hurt = [];
+
+    public bool Opened(int form) => Array.FindIndex(SaiyanBoss.All, b => b.Unlocks == form) is var i && (i < 0 || _beaten[i]);
+    public static SaiyanBoss? Holding(int form) => SaiyanBoss.All.FirstOrDefault(b => b.Unlocks == form);
+
+    static int Of(CharacterCold? who) => who is { IsPlayer: false } ? Array.FindIndex(SaiyanBoss.All, b => b.RecordId == who.RecordId) : -1;
+
+    // the world may not change here: it only writes down
+    public void HitResolved(World world, in CombatHit hit)
+    {
+        if (!world.Characters.TryResolveNext(hit.Victim, out int slot) || Of(world.Characters.Cold(slot)) < 0) return;
+        if (world.Characters.TryResolveNext(hit.Attacker, out int by) && world.Characters.Cold(by) is { IsPlayer: true })
+            _hurt[hit.Victim] = (hit.Attacker, world.Tick);
+    }
+
+    public void SlowWorld(World world)
+    {
+        for (int slot = 0; slot < world.Characters.HighWater; slot++)
+        {
+            if (Of(world.Characters.Cold(slot)) is not (>= 0 and var boss)) continue;
+
+            var who = world.Characters.Cold(slot)!;
+            CharacterId id = world.Characters.IdOf(slot);
+            bool ours = _hurt.TryGetValue(id, out var hurt) && (_down.ContainsKey(id) || world.Tick - hurt.Tick <= FightTicks);
+
+            if (who.Medical is not { } medical) continue;
+            if (medical.Dead)
+            {
+                if (ours) Beat(world, boss, hurt.By);
+                Forget(id);
+                continue;
+            }
+
+            if (guard[boss].On(world, id) is null) guard[boss].Apply(world, id, double.PositiveInfinity);
+
+            if (!medical.Unconscious)
+            {
+                _down.Remove(id);
+                continue;
+            }
+            // knocked out by a beast: they get up again
+            if (!ours) continue;
+
+            if (_down.TryAdd(id, world.Tick)) world.SystemOf<DialogueSystem>()?.Say(world, id, SaiyanBoss.All[boss].Defeat, LastWords / 30f);
+            // with their toughness they would never bleed to death
+            else if (world.Tick - _down[id] >= LastWords) medical.Kill();
+        }
+    }
+
+    void Beat(World world, int boss, CharacterId by)
+    {
+        if (_beaten[boss]) return;
+        _beaten[boss] = true;
+        log($"{SaiyanBoss.All[boss].Name} was beaten");
+
+        // the winner says it, or the first Saiyan standing if the winner is none
+        CharacterId speaker = Speaks(world, by) ? by : Enumerable.Range(0, world.Characters.HighWater).Select(world.Characters.IdOf).FirstOrDefault(id => Speaks(world, id));
+        if (Speaks(world, speaker)) world.SystemOf<DialogueSystem>()?.Say(world, speaker, "Something changed in us. We can go further.");
+    }
+
+    bool Speaks(World world, CharacterId id) =>
+        world.Characters.TryResolveNext(id, out int slot)
+        && world.Characters.Cold(slot) is { IsPlayer: true, Medical.Incapacitated: false, Race: { } race } && races.ContainsKey(race.StringId);
+
+    void Forget(CharacterId id)
+    {
+        _down.Remove(id);
+        _hurt.Remove(id);
+    }
+
+    public void Write(Stream stream)
+    {
+        using var writer = new StreamWriter(stream, leaveOpen: true);
+        writer.Write(string.Join(' ', SaiyanBoss.All.Where((_, i) => _beaten[i]).Select(b => b.Key)));
+    }
+
+    public void Read(Stream stream)
+    {
+        using var reader = new StreamReader(stream, leaveOpen: true);
+        string[] keys = reader.ReadToEnd().Split(' ');
+        for (int i = 0; i < _beaten.Length; i++) _beaten[i] = keys.Contains(SaiyanBoss.All[i].Key);
+    }
+
+    public void Hash(ref StateHasher hasher)
+    {
+        foreach (bool beaten in _beaten) hasher.Add(beaten ? 1 : 0);
+    }
+}

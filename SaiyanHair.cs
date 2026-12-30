@@ -1,3 +1,4 @@
+using System.Numerics;
 using Meitou.Data.Fcs;
 using Meitou.Modding;
 
@@ -12,9 +13,19 @@ static class SaiyanHair
     // in players' saves: do not change it
     static string Id(string style) => $"{style}-SaiyanMeitou.mod";
 
-    // what a hairstyle becomes in a form, 1 to 3
-    public static string For(string? style, int form)
+    static readonly (float Hue, float Saturation, float Brightness) Gold = (13, 80, 100), Red = (98, 85, 75), Blue = (54, 75, 100);
+
+    // hue, saturation and brightness sliders of the character editor, 0 to 100
+    public static (float Hue, float Saturation, float Brightness) Colour(int form) => form switch { 4 => Red, 5 => Blue, _ => Gold };
+
+    // the aura
+    public static Vector3 Glow(int form) => form switch { 4 => new(1f, 0.15f, 0.1f), 5 => new(0.1f, 0.5f, 1f), _ => new(1f, 0.8f, 0.2f) };
+
+    // what a hairstyle becomes in a form, 1 to 5. A God keeps their own, Blue has the shape of Super Saiyan
+    public static string? For(string? style, int form)
     {
+        if (form == 4) return style;
+        if (form == 5) form = 1;
         if (form == 3) return Id("ssj3");
         string family = Families.FirstOrDefault(f => Id(f.ToLowerInvariant()) == style) ?? Families[0];
         return Id($"{family.ToLowerInvariant()}_ssj{form}");
