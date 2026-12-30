@@ -22,12 +22,12 @@ static class SaiyanHair
 
     public static void AddTo(ModDataContext c)
     {
-        Add(c, "ssj3", "Super Saiyan 3", playable: false);
+        Add(c, "ssj3", "Saiyan: Super Saiyan 3", playable: false);
         foreach (string family in Families)
         {
             string style = family.ToLowerInvariant();
-            Add(c, style, family, playable: true);
-            foreach (int form in (int[])[1, 2]) Add(c, $"{style}_ssj{form}", $"{family}, Super Saiyan {form}", playable: false);
+            Add(c, style, $"Saiyan: {family}", playable: true); // the name the character editor shows
+            foreach (int form in (int[])[1, 2]) Add(c, $"{style}_ssj{form}", $"Saiyan: {family}, Super Saiyan {form}", playable: false);
         }
 
         // for the character editor. The first number is how often the game gives the hairstyle to a new character: never

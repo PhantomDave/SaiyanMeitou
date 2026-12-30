@@ -213,7 +213,7 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 
 - [ ] `log.txt` has no "Missing ssjhair" line.
 - [ ] `U` three times: Goku's three forms, then long hair. `Shift+U` back to base: the character's own hairstyle and colour. Try a man and a woman.
-- [ ] The character editor lists Goku, Vegeta, Trunks, Gohan and Broly for men and women. Each one has its own first two forms.
+- [ ] The character editor lists "Saiyan: Goku", Vegeta, Trunks, Gohan and Broly, at the end of the hairstyles, for men and women. Each one has its own first two forms.
 - [ ] The hair sits on the skull: no skin through it, no gap at the forehead, ears free. Look also from behind and while running.
 - [ ] Super Saiyan 3's and Broly's long hair, with a backpack and lying on the ground: decide whether it is bearable.
 - [ ] The locks are solid, with no holes, and have the right brightness by day and at night. If not, change the texture or `alpha rejection` in `SaiyanHair.cs`.
