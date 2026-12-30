@@ -9,10 +9,13 @@ using Meitou.Simulation.Bodies;
 
 namespace SaiyanMeitou;
 
-public sealed class SaiyanMod : IMod
+public sealed class SaiyanMod : IMod, IModDataPhase
 {
 
     volatile SaiyanSystem? _system;
+
+    // before Initialize, while the game data is read
+    public void EditData(ModDataContext c) => SaiyanHair.AddTo(c);
 
     public void Initialize(ModContext c)
     {
