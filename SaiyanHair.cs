@@ -11,21 +11,21 @@ static class SaiyanHair
     static readonly string[] Families = ["Goku", "Vegeta", "Trunks", "Gohan", "Broly"];
 
     // in players' saves: do not change it
-    static string Id(string style) => $"{style}-SaiyanMeitou.mod";
+    public static string Id(string style) => $"{style}-SaiyanMeitou.mod";
 
-    static readonly (float Hue, float Saturation, float Brightness) Gold = (13, 80, 100), Red = (98, 85, 75), Blue = (54, 75, 100);
+    static readonly (float Hue, float Saturation, float Brightness) Gold = (13, 80, 100), Red = (98, 85, 75), Blue = (54, 75, 100), Rose = (92, 45, 100);
 
     // hue, saturation and brightness sliders of the character editor, 0 to 100
-    public static (float Hue, float Saturation, float Brightness) Colour(int form) => form switch { 4 => Red, 5 => Blue, _ => Gold };
+    public static (float Hue, float Saturation, float Brightness) Colour(int form) => form switch { 4 => Red, 5 => Blue, 6 => Rose, _ => Gold };
 
     // the aura
-    public static Vector3 Glow(int form) => form switch { 4 => new(1f, 0.15f, 0.1f), 5 => new(0.1f, 0.5f, 1f), _ => new(1f, 0.8f, 0.2f) };
+    public static Vector3 Glow(int form) => form switch { 4 => new(1f, 0.15f, 0.1f), 5 => new(0.1f, 0.5f, 1f), 6 => new(1f, 0.25f, 0.6f), _ => new(1f, 0.8f, 0.2f) };
 
-    // what a hairstyle becomes in a form, 1 to 5. A God keeps their own, Blue has the shape of Super Saiyan
+    // what a hairstyle becomes in a form. A God (4) keeps their own, Blue (5) and Rosé (6) have the shape of Super Saiyan
     public static string? For(string? style, int form)
     {
         if (form == 4) return style;
-        if (form == 5) form = 1;
+        if (form > 4) form = 1;
         if (form == 3) return Id("ssj3");
         string family = Families.FirstOrDefault(f => Id(f.ToLowerInvariant()) == style) ?? Families[0];
         return Id($"{family.ToLowerInvariant()}_ssj{form}");

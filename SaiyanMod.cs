@@ -15,9 +15,10 @@ public sealed class SaiyanMod : IMod, IModDataPhase
     volatile SaiyanSystem? _system;
 
     // before Initialize, while the game data is read
-    public void EditData(ModDataContext c) 
+    public void EditData(ModDataContext c)
     {
         SaiyanHair.AddTo(c);
+        SaiyanNpcs.AddTo(c);
         SaiyanBoss.AddTo(c);
     }
 
@@ -48,6 +49,7 @@ public sealed class SaiyanMod : IMod, IModDataPhase
             Form("saiyan.meitou.super3", "Super Saiyan 3", bonus: 1f, hunger: 4f),
             Form("saiyan.meitou.god", "Super Saiyan God", bonus: 1.25f, hunger: 3f),
             Form("saiyan.meitou.blue", "Super Saiyan Blue", bonus: 1.5f, hunger: 5f),
+            Form("saiyan.meitou.rose", "Super Saiyan Rosé", bonus: 1.5f, hunger: 5f), // Goku Black's: no player gets it
         ];
 
         var tired = c.AddStatusEffect(new StatusEffect("saiyan.meitou.tired", "Exhausted")
@@ -98,8 +100,11 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
+        c.AddDialogueCondition(SaiyanNpcs.StandingCode, check => check.Compare(_system?.Standing(check.World, check.Subject, check.Speaker) ?? SaiyanNpcs.Stranger));
+
         BossSystem? bosses = null;
-        c.AddSystem("saiyan bosses", _ => bosses = new BossSystem(races, guard, c.Log), SystemAnchor.End);
+        c.AddSystem("saiyan npcs", _ => new SaiyanNpcSystem(c.Population), SystemAnchor.End);
+        c.AddSystem("saiyan bosses", _ => bosses = new BossSystem(races, guard, c.Population, c.Log), SystemAnchor.End);
         c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, bosses!, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
     }
 }
