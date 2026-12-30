@@ -2,6 +2,7 @@
 # Starts Meitou with only the mods of test-mods.cfg, on separate settings, saves and caches.
 #   ./test.sh                      loads test-save: Mu (Greenlander), a pure Saiyan and a hybrid at The Hub
 #   ./test.sh --new-game Wanderer  other Meitou options in place of the default ones
+#   SAIYAN_DEBUG=0 ./test.sh       with the real rules: by default every form is open and permanent, with no waiting
 # The Kenshi folder comes from $KENSHI_PATH or from kenshi-path.txt (one line).
 set -euo pipefail
 
@@ -9,6 +10,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 main=${MEITOU_MAIN:-$HOME/.local/share/Meitou}
 [ -n "${KENSHI_PATH:-}" ] || KENSHI_PATH=$(cat "$here/kenshi-path.txt" 2>/dev/null) || { echo "Set KENSHI_PATH, or write the Kenshi folder in $here/kenshi-path.txt." >&2; exit 1; }
 export KENSHI_PATH
+export SAIYAN_DEBUG=${SAIYAN_DEBUG:-1}
 export MEITOU_DATA_DIR=${MEITOU_TEST_DATA:-$HOME/.local/share/Meitou-saiyan-test}
 
 [ -f "$KENSHI_PATH/mods/SaiyanMeitou/SaiyanMeitou.dll" ] || { echo "Mod not installed in $KENSHI_PATH/mods: run dotnet build first." >&2; exit 1; }

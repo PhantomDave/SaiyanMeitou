@@ -17,6 +17,7 @@ public sealed class SaiyanMod : IMod
     public void Initialize(ModContext c)
     {
         c.Log("Initialized");
+        if (SaiyanSystem.Debug) c.Log("Debug mode: every form is open and permanent");
         var races = c.Data.OfType(FcsRecordType.Race)
                           .Where(r => r.BaseName.Contains("Saiyan"))
                           .ToDictionary(r => r.StringId, r => r.StringId == "1535101-Saiyan Race.mod" ? SaiyanRace.Hybrid : SaiyanRace.Pure);

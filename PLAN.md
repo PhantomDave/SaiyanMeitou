@@ -144,7 +144,7 @@ Meitou has no function to change hair colour. The look is built from the charact
 
 ## Checks in game
 
-Run `dotnet build`, then `./test.sh`. The dev console (`Insert`, or `Ctrl` and the backquote key) has `heal`. The debug menu (`F10`) has a row under Combat that damages characters.
+Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form open and permanent, no block from exhaustion and no wait between Zenkai: right for the third form's face, the hair, the aura, the sounds and the Zenkai rows. For everything about unlocking, timers, exhaustion, kills and levels, use `SAIYAN_DEBUG=0 ./test.sh`. The dev console (`Insert`, or `Ctrl` and the backquote key) has `heal`. The debug menu (`F10`) has a row under Combat that damages characters.
 
 **Forms and saves**
 

@@ -14,6 +14,9 @@ namespace SaiyanMeitou;
 sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, PopulationData data,
     Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver
 {
+    // for testing, test.sh turns it on: every form open and permanent, no waiting for exhaustion or Zenkai
+    public static readonly bool Debug = Environment.GetEnvironmentVariable("SAIYAN_DEBUG") == "1";
+
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
 
@@ -194,7 +197,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             // back on their feet
             Set(world, id, Coma, 0);
             int hour = (int)world.GameHours;
-            if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24) continue;
+            if (world.SaveFields.Int(id, CharacterSaveRecord.Stats, ZenkaiAt) is { } last && hour - last < 24 && !Debug) continue;
             Set(world, id, ZenkaiAt, (int)Math.Ceiling(world.GameHours)); // rounded up, so the wait is never under 24 hours
 
             foreach (var (stat, row) in SaiyanStats.Zenkai)
@@ -209,6 +212,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     bool MayRise(World world, CharacterId id, SaiyanRace race, int next)
     {
+        if (Debug) return true;
         if (tired.On(world, id) is not null) return false;
 
         int kills = KillsOf(world, id), level = LevelOf(world, id);
@@ -255,7 +259,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
     // a permanent form makes the ones below it permanent too
     static bool Mastered(World world, CharacterId id, int form) =>
-        Goals.Skip(form - 1).Any(g => Get(world, id, g.TimeKey) >= g.Seconds && KillsOf(world, id) >= g.Kills);
+        Debug || Goals.Skip(form - 1).Any(g => Get(world, id, g.TimeKey) >= g.Seconds && KillsOf(world, id) >= g.Kills);
 
     static double SecondsOf(World world, CharacterId id, int form)
     {
@@ -363,11 +367,11 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             int kills = KillsOf(world, id), level = LevelOf(world, id);
             SaiyanStats.Kills.Set(stats, kills + Get(world, id, Knockouts) % KnockoutsPerKill / (float)KnockoutsPerKill);
             SaiyanStats.Level.Set(stats, (kills + Get(world, id, Mastery)) / 10f);
-            SaiyanStats.Forms[0].Set(stats, kills < race.KillsToUnlock ? (float)kills / race.KillsToUnlock : 1 + TowardPermanent(world, id, 1));
+            SaiyanStats.Forms[0].Set(stats, Mastered(world, id, 1) ? 2 : kills < race.KillsToUnlock ? (float)kills / race.KillsToUnlock : 1 + TowardPermanent(world, id, 1));
             for (int form = 2; form <= Goals.Length; form++)
             {
                 int needed = Goals[form - 1].Level;
-                SaiyanStats.Forms[form - 1].Set(stats, level < needed ? (float)level / needed : 1 + TowardPermanent(world, id, form));
+                SaiyanStats.Forms[form - 1].Set(stats, Mastered(world, id, form) ? 2 : level < needed ? (float)level / needed : 1 + TowardPermanent(world, id, form));
             }
         }
     }
@@ -375,7 +379,6 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     // 0 to 1: the requirement that is further behind decides
     static float TowardPermanent(World world, CharacterId id, int form)
     {
-        if (Mastered(world, id, form)) return 1;
         var goal = Goals[form - 1];
         float time = (float)Get(world, id, goal.TimeKey) / goal.Seconds, kills = (float)KillsOf(world, id) / goal.Kills;
         return Math.Min(1, Math.Min(time, kills));

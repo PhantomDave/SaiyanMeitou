@@ -38,6 +38,8 @@ dotnet build
 ./test.sh                                                 # Linux: starts Meitou on test-save with only the needed mods
 ```
 
+`test.sh` starts in debug mode: every form is open and permanent, exhaustion does not stop you and Zenkai has no 24-hour wait. `SAIYAN_DEBUG=0 ./test.sh` uses the real rules.
+
 `test.sh` also needs Saiyan Race Game Starts. [PLAN.md](PLAN.md) explains how the mod works and what comes next.
 
 ### Release an update
