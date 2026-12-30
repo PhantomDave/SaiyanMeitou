@@ -6,16 +6,17 @@ Select your Saiyans: `U` goes up one form, `Shift+U` goes down one (both rebinda
 
 - **Super Saiyan**: +25% strength, martial arts and run speed, hunger x1.5. Unlocked by 10 kills, 5 for a hybrid.
 - **Super Saiyan 2**: +50% strength and martial arts, +25% run speed, hunger x2.5. Unlocked at level 5.
-- **Exhausted**, 180 seconds after returning to base: hunger runs twice as fast and they cannot transform again. Stepping down from Super Saiyan 2 to Super Saiyan costs half of the time left instead.
+- **Super Saiyan 3**: +100% strength and martial arts, +25% run speed, hunger x4. Unlocked at level 15.
+- **Exhausted**, 180 seconds after returning to base: hunger runs twice as fast and they cannot transform again. Stepping down to a lower form costs half of the time left instead.
 - **Kills**: a killing blow counts, and so does an enemy who dies of wounds within 24 game hours of being hit: the last Saiyan who hit them gets the kill. If someone else lands the killing blow, the kill is theirs.
 - **Knock-outs**: three count as one kill, for everything that asks for kills. It must be the Saiyan's own blow that knocks the enemy out, and the same enemy counts once every 24 game hours. If the enemy then dies to the same Saiyan, only the kill counts.
 - **Levels**: every 10 kills or completed transformations give a level. A form lasts 90 seconds at first and up to 10 minutes.
-- **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours. Stepping down to Super Saiyan from a Super Saiyan 2 that is running out gives a timed one: return to base to have the permanent one again.
-- **Zenkai**: a Saiyan who recovers from a coma gains some strength, toughness and martial arts, at most once every 24 game hours. Pure Saiyans gain more.
+- **Permanent forms**: Super Saiyan with 120 kills and 2 hours spent in it, Super Saiyan 2 with 300 kills and 4 hours, Super Saiyan 3 with 600 kills and 6 hours. A permanent form makes the ones below it permanent too. While a form is running out, moving to another one keeps the timer: return to base to have the permanent one again.
+- **Zenkai**: a Saiyan who recovers from a coma gains some strength, toughness and martial arts, at most once every 24 game hours. Pure Saiyans gain more. The stats window shows the levels gained this way, counted from version 0.3.0.
 
 Hair turns golden while transformed. The colour in your save does not change.
 
-The stats window shows kills, level and what is locked, unlocked or permanent, under "Saiyan".
+The stats window shows kills, level and what is locked, unlocked or permanent, and the Zenkai gains, under "Saiyan".
 
 **Updating from 0.1.0:** your saves keep working, but Super Saiyan must now be unlocked with kills, and the count starts from zero.
 
@@ -37,7 +38,7 @@ dotnet build
 ./test.sh                                                 # Linux: starts Meitou on test-save with only the needed mods
 ```
 
-`test.sh` also needs Saiyan Race Game Starts. [PLAN.md](PLAN.md) explains how the mod works, step by step.
+`test.sh` also needs Saiyan Race Game Starts. [PLAN.md](PLAN.md) explains how the mod works and what comes next.
 
 ### Release an update
 
