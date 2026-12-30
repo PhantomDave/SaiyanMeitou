@@ -36,6 +36,7 @@ public sealed class SaiyanMod : IMod
         [
             Form("saiyan.meitou.super", "Super Saiyan", bonus: 0.25f, hunger: 1.5f),
             Form("saiyan.meitou.super2", "Super Saiyan 2", bonus: 0.5f, hunger: 2.5f),
+            Form("saiyan.meitou.super3", "Super Saiyan 3", bonus: 1f, hunger: 4f),
         ];
 
         var tired = c.AddStatusEffect(new StatusEffect("saiyan.meitou.tired", "Exhausted")

@@ -2,12 +2,9 @@
 
 Versions 0.1.0 to 0.2.1 are done: the transformation, Super Saiyan 2, unlocking by kills, levels, permanent forms, Zenkai, pure and hybrid values, sounds and golden hair. The steps that built them are in the git history of this file.
 
-What is left:
+Super Saiyan 3 and the Zenkai rows are written but not released: they will be 0.3.0.
 
-1. [Checks in game](#checks-in-game) of what is already released.
-2. [Stage 13](#stage-13-super-saiyan-3): Super Saiyan 3.
-3. [Stage 14](#stage-14-show-the-zenkai-gains): show the Zenkai gains.
-4. [Release 0.3.0](#release-030).
+What is left: the [checks in game](#checks-in-game), then [release 0.3.0](#release-030).
 
 **Base:** .NET 11, `Meitou.References` 0.57.0. Documentation: [modding.md](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding.md), [status effects](https://github.com/VlcekM/MeitouClient/blob/master/docs/modding-status-effects.md).
 
@@ -17,29 +14,31 @@ What is left:
 
 The kills and hours for permanent forms are agreed. Everything else in these tables is a guess to confirm by playing:
 
-| Value                    | Super Saiyan                      | Super Saiyan 2                    |
-| ------------------------ | --------------------------------- | --------------------------------- |
-| Strength, martial arts   | +25%                              | +50%                              |
-| Run speed                | +25%                              | +25%                              |
-| Hunger while transformed | x1.5                              | x2.5                              |
-| Unlocked by              | 10 kills (pure), 5 kills (hybrid) | level 5                           |
-| Lasts                    | 90 s, +60 s for each level        | 90 s, +60 s for each level past 5 |
-| Lasts at most            | 600 s (level 9)                   | 600 s (level 14)                  |
-| Permanent with           | 120 kills **and** 2 h in the form | 300 kills **and** 4 h in the form |
+| Value                    | Super Saiyan                      | Super Saiyan 2                    | Super Saiyan 3                     |
+| ------------------------ | --------------------------------- | --------------------------------- | ---------------------------------- |
+| Strength, martial arts   | +25%                              | +50%                              | +100%                              |
+| Run speed                | +25%                              | +25%                              | +25%                               |
+| Hunger while transformed | x1.5                              | x2.5                              | x4                                 |
+| Unlocked by              | 10 kills (pure), 5 kills (hybrid) | level 5                           | level 15                           |
+| Lasts                    | 90 s, +60 s for each level        | 90 s, +60 s for each level past 5 | 90 s, +60 s for each level past 15 |
+| Lasts at most            | 600 s (level 9)                   | 600 s (level 14)                  | 600 s (level 24)                   |
+| Permanent with           | 120 kills **and** 2 h in the form | 300 kills **and** 4 h in the form | 600 kills **and** 6 h in the form  |
+
+The bonus of the third form continues the doubling, and its requirements continue the series of the other two. Super Saiyan 2 reaches its longest duration at level 14, so level 15 opens the next form just after.
 
 | Value           | Initial                                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------------------- |
-| Level           | (kills + completed transformations) / 10, one level for both forms                                      |
+| Level           | (kills + completed transformations) / 10, one level for all forms                                       |
 | Exhaustion      | 180 s on returning to base: the form ran out, or you stepped down to it                                 |
 | While exhausted | you cannot go up                                                                                        |
-| Changing form   | up keeps the share of time left: half of one form becomes half of the other. Down from 2 to 1 halves it |
+| Changing form   | up keeps the share of time left: half of one form becomes half of the other. Each step down halves it   |
 | Hours           | of play at 1x speed: 3600 seconds of simulation, not hours of Kenshi's clock                            |
-| Kills           | the character's total, in any form or in none; the same number for both forms                           |
+| Kills           | the character's total, in any form or in none; the same number for all forms                            |
 | Zenkai          | 2 XP (pure) or 1 XP (hybrid) to 3 stats, at most once every 24 game hours                               |
 
 Why these rules hold together:
 
-- **No free refill.** Going up keeps the share of time left and stepping down halves it, so alternating `U` and `Shift+U` only loses time. Returning to base blocks going up for 180 seconds. A permanent Super Saiyan reached by stepping down is timed, see "Forms" below.
+- **No free refill.** Going up keeps the share of time left and stepping down halves it, so alternating `U` and `Shift+U` only loses time. Returning to base blocks going up for 180 seconds. A timed form stays timed until base, see "Forms" below.
 - **No way around the requirements.** The level stops at 10 minutes, so it never makes a form permanent in practice.
 - **Permanent is not free.** The form's hunger multiplies the race's own 1.75.
 - **Standing still while transformed does count as time.** Goku and Gohan mastered Super Saiyan by living in it, and the kills cannot be had by waiting. If it turns out too easy, count a second only when `world.Characters.Cold(slot)?.InCombat` is true: it is one more condition where `SlowWorld` adds the second.
@@ -102,12 +101,14 @@ They are in players' saves or settings: the status effect ids, the ids of the ro
 - Do not decide who glows from `CharacterSnapshot.Effects`: it is filled in only for selected or inspected characters.
 - Glow strength goes from 0 to 4.
 - Reaching the goal while transformed does not change the timer that is running.
+- **A timed form stays timed until base**, also when the next form up or down is a permanent one. Otherwise, with Super Saiyan 2 permanent and Super Saiyan 3 about to end, `Shift+U` twice and `U` twice would give a full Super Saiyan 3 without exhaustion.
+- **A permanent form makes the ones below it permanent too.** Otherwise someone with the requirements of Super Saiyan 2 but not the 2 hours of Super Saiyan would always arrive there with a timer running.
 
 ### Saved numbers
 
 - After a load, `SaveFields.Int` reads what the save held, but only values set in this session go into the next save. So `Ready` sets every key again: **add every new key to that array**.
 - `SetInt` works only in the serial phases, and throws for a character that is not in the world.
-- The rows of the stats window are only a copy, and nothing reads them to decide. The whole part is the level and the decimals are the bar. Meitou saves them too. It cannot hide a row for one character, so everyone has them, at 0.
+- The rows of the stats window are only a copy, except the three of Zenkai, and nothing reads them to decide. The whole part is the level and the decimals are the bar. Meitou saves them too. It cannot hide a row for one character, so everyone has them, at 0.
 
 ### Kills
 
@@ -122,6 +123,8 @@ They are in players' saves or settings: the status effect ids, the ids of the ro
 - Near death is Kenshi's recovery coma, `Medical.Coma`: a plain knockout does not set it. The mod looks once a second, because `IKnockoutObserver` does not say whether there was a coma.
 - `ZenkaiAt` is read without `Get`, which would turn "never" into hour 0 and block the first Zenkai of a new game.
 - `Gain` gives experience, not levels. Kenshi's curve shrinks it as the stat grows: with 2, a Saiyan with 25 Strength gained 1.1 levels in the scripted test, and near 100 the gain is almost nothing.
+- The three "Zenkai" rows are the only record of the levels gained: Meitou saves them with the character, so they need no key in `Ready`. They start from 0.3.0, because nothing recorded the gains before.
+- Each gain is measured with `stats.Stored`, by its name the skill without the bonuses of effects. The reference assemblies cannot show what it does: the check below settles it.
 - A coma during the 24 hours of waiting gives nothing and is not kept for later.
 
 ### Hair
@@ -164,11 +167,24 @@ Run `dotnet build`, then `./test.sh`. The dev console (`Insert`, or `Ctrl` and t
 - [ ] Put the numbers back.
 - [ ] Play a while with a permanent form and watch the food: if hunger is not a real price, raise the hunger multipliers in `SaiyanMod.cs`.
 
+**Super Saiyan 3**, with temporary levels and goals
+
+- [ ] `U` three times: the three forms in order. A fourth time does nothing.
+- [ ] Below its level: "I can't go further yet: level 5 of 15."
+- [ ] `Shift+U` from the third form: the second one, with half of the time left.
+- [ ] Super Saiyan 2 permanent, the third form near its end, `Shift+U` twice and `U` twice: the third form has only a few seconds, not a full timer.
+- [ ] Save and load twice in the third form: same form, same time left, and the time spent in it stays.
+- [ ] The glow is stronger than in the second form, and not too bright at night.
+
 **Zenkai**
 
 - [ ] Damage a Saiyan until the coma, then `heal`: the line shows and the three stats go up. Again at once: nothing.
 - [ ] A plain knockout: nothing. Mu, the Greenlander, after a coma: nothing.
 - [ ] Save during the coma, load, heal: the reward arrives.
+- [ ] Each "Zenkai" row goes up by as much as its skill did, also while transformed: then compare with the skill without the bonus.
+- [ ] A second Zenkai, 24 game hours later, adds to the first.
+- [ ] Save and load twice: the rows stay. If they do not, keep the gains in `SaveFields` like the other numbers.
+- [ ] Mu stays at 0.
 
 **Golden hair**
 
@@ -191,183 +207,11 @@ KENSHI_PATH=$(cat kenshi-path.txt) \
 
 Expected: `PASS`. Keep `--mod`: without it the tool checks the mods enabled in your normal list, and if SaiyanMeitou is not there the `PASS` says nothing about it. The line `running the code of SaiyanMeitou` confirms that it was loaded.
 
-## Stage 13: Super Saiyan 3
-
-**Result:** a third `U` reaches Super Saiyan 3, the strongest form and the hungriest.
-
-| Value                  | Super Saiyan 3                     |
-| ---------------------- | ---------------------------------- |
-| Strength, martial arts | +100%                              |
-| Run speed              | +25%                               |
-| Hunger                 | x4                                 |
-| Unlocked by            | level 15                           |
-| Lasts                  | 90 s, +60 s for each level past 15 |
-| Lasts at most          | 600 s (level 24)                   |
-| Permanent with         | 600 kills **and** 6 h in the form  |
-
-These are proposals. The bonus doubles at each form (25, 50, 100). Super Saiyan 2 reaches its longest duration at level 14, so level 15 opens the next form just after. The requirements continue the series 120, 300, 600 kills and 2, 4, 6 hours.
-
-**Approaches considered:** a third entry in the lists the code already has (chosen), or a separate mode with its own key and rules, which would repeat `ChangeForm`, the timers and the saves. Super Saiyan 3's long hair is left out: Meitou can recolour the hair by the sliders the mod already uses, but changing the hairstyle has not been tried.
-
-**A third form opens a hole in the timers.** With Super Saiyan 2 already permanent and Super Saiyan 3 about to end, `Shift+U` twice and `U` twice would give a full Super Saiyan 3 without exhaustion: the step up from a timed Super Saiyan gives a permanent Super Saiyan 2, which forgets the time left. Step 13.3 closes it.
-
-### 13.1 Add the form
-
-- [ ] In `SaiyanMod.cs`, add the third entry of `forms`. The keys, the aura, the sounds and the hair already work for any number of forms.
-
-```csharp
-Form("saiyan.meitou.super3", "Super Saiyan 3", bonus: 1f, hunger: 4f),
-```
-
-### 13.2 Put the level in the goals
-
-- [ ] In `SaiyanSystem.cs`, delete `LevelForSecondForm` and give each goal its level.
-
-```csharp
-// the level that opens each form (the first one opens by kills), and what it needs to become permanent
-static readonly (string Name, int Level, string TimeKey, int Seconds, int Kills)[] Goals =
-[
-    ("Super Saiyan", 0, "saiyan seconds 1", 2 * 3600, 120),
-    ("Super Saiyan 2", 5, "saiyan seconds 2", 4 * 3600, 300),
-    ("Super Saiyan 3", 15, "saiyan seconds 3", 6 * 3600, 600),
-];
-```
-
-- [ ] In `Ready`, take every time key, or the time in the third form is lost at the second save.
-
-```csharp
-foreach (string key in (string[])[Mastery, Kills, Knockouts, Coma, ZenkaiAt, .. Goals.Select(g => g.TimeKey)])
-```
-
-- [ ] In `MayRise`, the second reason becomes:
-
-```csharp
-level < Goals[next - 1].Level ? $"I can't go further yet: level {level} of {Goals[next - 1].Level}." : null;
-```
-
-- [ ] `SecondsOf` becomes one line:
-
-```csharp
-return Math.Min(600, 90 + 60 * Math.Max(0, LevelOf(world, id) - Goals[form - 1].Level));
-```
-
-### 13.3 Keep a timed form timed until base
-
-- [ ] In `ChangeForm`:
-
-```csharp
-// a timed form stays timed until base, or going down and up again would refill the form above
-bool forever = Mastered(world, id, next) && !timed;
-```
-
-- [ ] A permanent form now has to make the ones below it permanent too. Otherwise someone with the requirements of Super Saiyan 2 but not the 2 hours of Super Saiyan would always arrive there with a timer running.
-
-```csharp
-// a permanent form makes the ones below it permanent too
-static bool Mastered(World world, CharacterId id, int form) =>
-    Goals.Skip(form - 1).Any(g => Get(world, id, g.TimeKey) >= g.Seconds && KillsOf(world, id) >= g.Kills);
-```
-
-- [ ] At the start of `TowardPermanent`, so that the row agrees:
-
-```csharp
-if (Mastered(world, id, form)) return 1;
-```
-
-### 13.4 Show it in the stats window
-
-- [ ] In `SaiyanStats.cs`, replace `SuperSaiyan` and `SuperSaiyan2` with an array. The two old ids stay the same.
-
-```csharp
-public static readonly ModSkill[] Forms =
-[
-    Row("ssj", "Super Saiyan", Stages, "1: 10 kills, 5 for a hybrid", "2: 120 kills and 2 hours in this form"),
-    Row("ssj2", "Super Saiyan 2", Stages, "1: level 5", "2: 300 kills and 4 hours in this form"),
-    Row("ssj3", "Super Saiyan 3", Stages, "1: level 15", "2: 600 kills and 6 hours in this form"),
-];
-
-public static readonly ModSkill[] All = [Kills, Level, .. Forms];
-```
-
-- [ ] In `ShowStats`, `SaiyanStats.SuperSaiyan` becomes `SaiyanStats.Forms[0]`, and the line of the second form becomes a loop.
-
-```csharp
-for (int form = 2; form <= Goals.Length; form++)
-{
-    int needed = Goals[form - 1].Level;
-    SaiyanStats.Forms[form - 1].Set(stats, level < needed ? (float)level / needed : 1 + TowardPermanent(world, id, form));
-}
-```
-
-### 13.5 Check
-
-- [ ] In game, with temporary levels and goals:
-  - `U` three times: the three forms in order, and a fourth time does nothing;
-  - below its level: "I can't go further yet: level 5 of 15.";
-  - `Shift+U` from the third form: the second one, with half of the time left;
-  - Super Saiyan 2 permanent, the third form near its end, `Shift+U` twice and `U` twice: the third form has only a few seconds, not a full timer;
-  - save and load twice in the third form: same form, same time left, and the time spent in it stays;
-  - the glow is stronger than in the second form, and not too bright at night.
-- [ ] Commit.
-
-## Stage 14: show the Zenkai gains
-
-**Result:** the stats window has three more rows under "Saiyan": the levels of strength, toughness and martial arts that this character has gained from Zenkai. For example 3 with a third of the bar is 3.3 levels.
-
-**Why a new number is needed:** a Zenkai gives experience that melts into the skill, and today nothing records it. So the count starts from this version: earlier Zenkai cannot be recovered.
-
-**Approaches considered:** rows in the stats window (chosen: they are always in view and the mod already has the group), a line said by the character on a key press (one more key, and the text goes away), or a single row with the number of Zenkai (shorter, but it does not say how much they gave, because the gain shrinks as the skill grows).
-
-### 14.1 Add the rows
-
-- [ ] In `SaiyanStats.cs`, with `using Meitou.Data.Gameplay.Bodies;`:
-
-```csharp
-const string FromZenkai = "Levels gained from Zenkai since version 0.3.0. They are already part of the skill.";
-
-// these rows are the only record of the gains: Meitou saves them with the character
-public static readonly (StatsEnumerated Stat, ModSkill Row)[] Zenkai =
-[
-    (StatsEnumerated.Strength, Row("zenkai.strength", "Zenkai: strength", FromZenkai)),
-    (StatsEnumerated.Toughness, Row("zenkai.toughness", "Zenkai: toughness", FromZenkai)),
-    (StatsEnumerated.MartialArts, Row("zenkai.martial", "Zenkai: martial arts", FromZenkai)),
-];
-
-public static readonly ModSkill[] All = [Kills, Level, .. Forms, .. Zenkai.Select(z => z.Row)];
-```
-
-### 14.2 Measure each gain
-
-- [ ] In `CheckZenkai`, replace the three `Gain` lines.
-
-```csharp
-foreach (var (stat, row) in SaiyanStats.Zenkai)
-{
-    float before = stats.Stored(stat);
-    stats.Gain(stat, race.ZenkaiXp);
-    row.Set(stats, row.Level(stats) + stats.Stored(stat) - before);
-}
-```
-
-- **`Stored`**, by its name, is the skill without the bonuses of effects, so a Zenkai while transformed would not be counted too high. It compiles, but the reference assemblies cannot show what it does: the first check below settles it.
-- **Unlike the other rows, these are the record and not a copy.** They need no key in `Ready`. If the save check fails, keep the gains in `SaveFields` like the other numbers.
-
-### 14.3 Check
-
-- [ ] In game:
-  - damage a Saiyan until the coma, then `heal`: each row goes up by as much as its skill did;
-  - the same while transformed: still the same amount as the skill without the bonus;
-  - a second Zenkai, 24 game hours later, adds to the first;
-  - save and load twice: the rows stay;
-  - Mu stays at 0.
-- [ ] Commit.
-
 ## Release 0.3.0
 
 - [ ] Finish the checks in game, determinism included.
-- [ ] Update the README: the third form, the Zenkai rows, and the rule that a timed form stays timed until base.
 - [ ] Raise `version` in `mod/meitou.json` and follow "Release an update" in the README.
 
 ## Out of scope
 
-Super Saiyan 3's long hair, particles, the Great Ape and the tail as a weak point. For the last two Meitou offers no full moon a mod can read, no ready-made way to change a character's body, and Saiyan Race's tail is not a separate body part.
+Super Saiyan 3's long hair (Meitou can recolour hair by the sliders the mod uses, but changing the hairstyle has not been tried), particles, the Great Ape and the tail as a weak point. For the last two Meitou offers no full moon a mod can read, no ready-made way to change a character's body, and Saiyan Race's tail is not a separate body part.
