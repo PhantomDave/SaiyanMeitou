@@ -98,6 +98,8 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         var sounds = new ModSounds(c);
         c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, sounds, c.Log), SystemAnchor.End);
         c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!, drained, sounds, c.Carrier(1)), SystemAnchor.End);
-        c.AddFrame(frame => _kamehameha?.Draw(c, frame));
+        var pose = new KamehamehaPose(id => _kamehameha?.Fired(id));
+        c.AddPoseModifier(pose);
+        c.AddFrame(frame => _kamehameha?.Draw(c, frame, pose));
     }
 }

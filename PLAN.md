@@ -162,6 +162,7 @@ Meitou has no function to change hair colour. The look is built from the charact
 - The beam is only drawn, between the hands and the bolt. At close range the bolt lands before any frame shows it, so the hit gives the end of the beam.
 - A default key that the game already uses is dropped with one line in `log.txt`. A key's label has 48 characters at most, or the mod does not start.
 - `ModFrame.Seconds` is the length of one frame, not the time: what fades on the screen needs its own clock.
+- The pose is `KamehamehaPose`: it turns the bones over whatever animation plays, for the picture only. The bolt still leaves from a point in front of the chest, while light and beam are drawn from the hands.
 - Meitou does not tell a system about a bolt that ends on a wall: it does not explode, and the Saiyan is let go 1.5 seconds after the shot.
 - Meitou blames a player's shooter through the attack order they were given. Ours has none, so the mod charges the assault with `CrimeSystem.Assault` and lowers the relations itself (`Blame`).
 - The Saiyan is held with `CharacterCold.ModHold`, which Meitou does not save: a load always sets them free. Casting drops the orders they had.
@@ -250,6 +251,7 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 **Kamehameha**, with `SAIYAN_DEBUG=0` for level, waiting and the refusal below 150 hunger: debug mode skips all three and lets you aim at anyone outside the squad
 
 - [ ] The Saiyan turns to the target, a light grows in the hands for 2 seconds, and the beam leaves from there.
+- [ ] The hands are cupped at the right hip during the charge and out in front with the beam, for men and women, also in armour and with a backpack, and the arms come back down smoothly.
 - [ ] A group of enemies: those within 4 metres of the target are hurt too, and nobody else is.
 - [ ] Hunger goes down by 15, "Drained" shows for 60 seconds and stays after a load.
 - [ ] The Saiyan stands still and does not block from the key until the beam is gone, saying KA, ME, HAME and HAAAAAAAAAAA with the shot. Then they obey again.

@@ -15,7 +15,6 @@ namespace SaiyanMeitou;
 
 sealed record KamehamehaCommand(CharacterId Who, CharacterId Target) : SimCommand;
 
-// ponytail: no pose yet, it is the next step of the plan
 sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds sounds, CarrierId holder)
     : IWorldReady, ICombatHitObserver, ICombatEngageFilter, ICombatDefenceFilter
 {
@@ -38,7 +37,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
     double _seconds;
 
     // each shot of ours: where it started and, once it has struck someone, where. The interface thread draws the beam between the two.
-    readonly ConcurrentDictionary<int, (Vector3 From, Vector3? Struck)> _shots = [];
+    readonly ConcurrentDictionary<int, (CharacterId Who, Vector3 From, Vector3? Struck)> _shots = [];
 
     // our shots in flight, by number, with 0 for those of a blast, and those that landed: HitResolved only writes them down
     readonly Dictionary<int, float> _damageOf = [];
@@ -114,6 +113,14 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
         return false;
     }
 
+    // for the pose: null when not casting
+    public bool? Fired(CharacterId who)
+    {
+        foreach (var cast in _casts)
+            if (cast.Who == who) return cast.Until is not null;
+        return null;
+    }
+
     // asked from any thread: they only read
     public bool Allows(World world, in EngageAsk ask) => !Casting(ask.Attacker);
     public int Defence(World world, in DefenceChoiceAsk ask) => Casting(ask.Defender) ? -1 : ask.Technique; // -1: neither blocks nor dodges
@@ -171,7 +178,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
         int shot = combat.ModShot(world, new ModBolt(me, foe, hands, Vector3.Normalize(way), Speed, Range, damage) { TracerLength = 1 });
         if (shot < 0) return false;
 
-        _shots[shot] = (hands, null);
+        _shots[shot] = (who, hands, null);
         _damageOf[shot] = damage;
         drained.Apply(world, who, WaitSeconds / World.SecondsPerGameHour);
         var medical = world.Characters.Cold(me)!.Medical!;
@@ -186,7 +193,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
         if (hit.Source != CombatHitSource.Projectile || !_damageOf.Remove(hit.Sequence, out float damage)) return;
         _hits.Add((hit.Attacker, hit.Victim, hit.VictimPosition, damage / 2, hit.VictimWasAlive));
         // at close range the shot lands before any frame shows it in flight
-        if (_shots.TryGetValue(hit.Sequence, out var shot)) _shots[hit.Sequence] = (shot.From, hit.VictimPosition + Chest);
+        if (_shots.TryGetValue(hit.Sequence, out var shot)) _shots[hit.Sequence] = (shot.Who, shot.From, hit.VictimPosition + Chest);
     }
 
     // The blast is a short shot straight down into every enemy around, so armour, kills and relations follow the game's rules.
@@ -229,7 +236,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
 
     const double Fade = 0.5; // seconds the beam stays after the shot has landed
 
-    readonly Dictionary<int, (Vector3 From, Vector3 Head, double Seen)> _beams = [];
+    readonly Dictionary<int, (CharacterId Who, Vector3 From, Vector3 Head, double Seen)> _beams = [];
     readonly Dictionary<CharacterId, long> _balls = []; // the tick when each charge was first drawn
     readonly Stopwatch _clock = Stopwatch.StartNew(); // drawing only: ModFrame.Seconds is the length of one frame, not the time
     int _world;
@@ -237,7 +244,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
     static readonly Vector4 Blue = new(0.3f, 0.7f, 1, 0.8f), White = Vector4.One;
 
     // interface thread
-    public void Draw(ModContext c, ModFrame frame)
+    public void Draw(ModContext c, ModFrame frame, KamehamehaPose pose)
     {
         if (_world != frame.WorldNumber)
         {
@@ -256,7 +263,7 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
                 if (!charging.Any(x => x.Who == body.Id)) continue;
                 _balls.TryAdd(body.Id, frame.Tick);
                 float grown = (float)Math.Min(1, (frame.Tick - _balls[body.Id]) / (30 * ChargeSeconds));
-                Vector3 hands = body.Position + Chest + 6 * new Vector3(MathF.Sin(body.Yaw), 0, MathF.Cos(body.Yaw));
+                Vector3 hands = pose.HandsOf(body.Id) ?? body.Position + Chest + 6 * new Vector3(MathF.Sin(body.Yaw), 0, MathF.Cos(body.Yaw));
                 foreach (var axis in (Vector3[])[Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ])
                 {
                     Vector3 reach = axis * (0.5f + 1.5f * grown);
@@ -269,12 +276,12 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
         {
             foreach (var bolt in frame.Snapshot.Projectiles)
                 if (!bolt.Stuck && _shots.TryGetValue(bolt.Id, out var shot))
-                    _beams[bolt.Id] = (shot.From, bolt.Position, now);
+                    _beams[bolt.Id] = (shot.Who, shot.From, bolt.Position, now);
 
             foreach (var (id, shot) in _shots)
                 if (shot.Struck is { } struck && _shots.TryRemove(id, out _))
                 {
-                    _beams[id] = (shot.From, struck, now);
+                    _beams[id] = (shot.Who, shot.From, struck, now);
                     c.PlayEffect("kenshi_explosion1", struck, 1.5f, new Vector3(0.4f, 0.8f, 1));
                 }
         }
@@ -288,8 +295,9 @@ sealed class Kamehameha(SaiyanSystem saiyans, StatusEffect drained, ModSounds so
                 _shots.TryRemove(id, out _);
                 continue;
             }
-            Streak(beam.From, beam.Head, 8, Blue with { W = Blue.W * left });
-            Streak(beam.From, beam.Head, 3, White with { W = left });
+            Vector3 start = pose.HandsOf(beam.Who) ?? beam.From;
+            Streak(start, beam.Head, 8, Blue with { W = Blue.W * left });
+            Streak(start, beam.Head, 3, White with { W = left });
         }
 
         // a streak fades towards its tail: one each way makes an even beam
