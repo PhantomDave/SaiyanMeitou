@@ -54,6 +54,12 @@ public sealed class SaiyanMod : IMod, IModDataPhase
             Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.HungerRate), ModifierOp.Multiply, 2f)],
         });
 
+        // a Super Saiyan 3 with every skill at 100 takes 205 of the 110 points of a chest in one punch
+        var pride = c.AddStatusEffect(new StatusEffect("saiyan.meitou.pride", "Saiyan Pride")
+        {
+            Tone = StatusEffectTone.Good,
+            Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.DamageTaken), ModifierOp.Multiply, 0.25f)],
+        });
 
         void AddStep(string name, string label, int step, Binding key) => c.AddKeyAction(name, label, k =>
         {
@@ -92,6 +98,6 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         c.AddDialogueCondition(SaiyanNpcs.StandingCode, check => check.Compare(_system?.Standing(check.World, check.Subject, check.Speaker) ?? SaiyanNpcs.Stranger));
 
         c.AddSystem("saiyan npcs", _ => new SaiyanNpcSystem(c.Population), SystemAnchor.End);
-        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
+        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, pride, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
     }
 }
