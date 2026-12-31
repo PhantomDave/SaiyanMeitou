@@ -32,7 +32,7 @@ static class SaiyanNpcs
     public static int FormAt(string? record, float health) =>
         record is not null && Rises.TryGetValue(record, out var rises) ? rises.Where(r => health <= r.Health).Max(r => (int?)r.Form) ?? 0 : 0;
 
-    // the hairstyle each one is born with; the others get one of the races' own
+    // the hairstyle of each one until recruited; the others get one of the races' own
     public static readonly Dictionary<string, string> Hair = new()
     {
         [Vegeta] = SaiyanHair.Id("vegeta"),
@@ -199,21 +199,29 @@ static class SaiyanNpcs
 }
 
 // Puts the unique Saiyans on the map, gives them their hairstyle, and remembers who beat Vegeta.
-sealed class SaiyanNpcSystem(PopulationData data) : ICombatHitObserver, ICharacterSpawnObserver
+sealed class SaiyanNpcSystem(PopulationData data) : ICombatHitObserver, ICharacterLoadedObserver
 {
-    const string ModId = "saiyan.meitou", Beaten = "saiyan.meitou.beaten";
+    public const string ModId = "saiyan.meitou";
+    const string Beaten = "saiyan.meitou.beaten";
 
-    // during HitResolved the world may not change: SlowWorld does the rest
-    readonly List<CharacterId> _beaten = [];
+    // observers may not change the world: SlowWorld does the rest
+    readonly List<CharacterId> _beaten = [], _loaded = [];
+
+    // each Vegeta that fought the player, and the player's faction. Not saved: after a load the next fight settles it
+    readonly Dictionary<CharacterId, int> _fought = [];
 
     public static bool WasBeaten(World world, CharacterId id) => world.CharacterTags.Get(id, Beaten) is not null;
 
     public void SlowWorld(World world)
     {
         foreach (var id in _beaten)
-            if (world.Characters.TryResolveNext(id, out _)) world.CharacterTags.Set(id, Beaten, "1");
+            if (Cold(world, id) is not null) world.CharacterTags.Set(id, Beaten, "1");
         _beaten.Clear();
 
+        foreach (var id in _loaded) GiveHair(world, id);
+        _loaded.Clear();
+
+        if (world.Tick % 10 == 0) EndDuels(world);
         if (world.Tick % 300 == 0) Place(world);
     }
 
@@ -232,30 +240,68 @@ sealed class SaiyanNpcSystem(PopulationData data) : ICombatHitObserver, ICharact
     {
         if (world.Platoons.FindByTag(ModId, squad) is not null) return;
 
+        if (data.FactionIndex(faction) is not (>= 0 and var side)) return; // Saiyan Race is missing
+
         // the game refuses a squad without a home: the nearest place on the map
         int home = data.Sites.MinBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), at))!.Index;
-        int id = world.SystemOf<PopulationSystem>()?.SpawnPlatoon(world, data.FactionIndex(faction), squad, home, at, 0, 500, 0) ?? -1;
+        int id = world.SystemOf<PopulationSystem>()?.SpawnPlatoon(world, side, squad, home, at, 0, 500, 0) ?? -1;
         if (world.Platoons.Find(id) is not { } platoon) return;
         platoon.ModTags[ModId] = squad;
         PopulationSystem.HoldPlatoon(world, id, ModId, true);
     }
 
-    public void CharacterSpawned(World world, in CharacterSpawned spawn)
+    public void Loaded(World world, in CharacterLoaded notice) => _loaded.Add(notice.Character);
+
+    void GiveHair(World world, CharacterId id)
     {
-        if (!SaiyanNpcs.Hair.TryGetValue(spawn.RecordId, out string? style)) return;
-        if (!world.Characters.TryResolveNext(spawn.Character, out int slot) || world.Characters.Cold(slot) is not { Appearance.Loadout.Appearance.Record: { } body } who) return;
+        if (Cold(world, id) is not { IsPlayer: false, Appearance.Loadout.Appearance.Record: { } body } who) return;
+        if (who.RecordId is null || !SaiyanNpcs.Hair.TryGetValue(who.RecordId, out string? style)) return;
+        if (body.Strings.TryGetValue(SaiyanSystem.HairStyle, out string? now) && now == style) return;
 
         // black hair and no beard
-        body.Strings["hair style"] = style;
+        body.Strings[SaiyanSystem.HairStyle] = style;
         body.Strings["beard"] = "2722-gamedata.base";
         body.Floats["Hair Saturation"] = body.Floats["Hair Brightness"] = 0;
         CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
     }
 
+    // someone fell in a fight between Vegeta and the player
     public void HitResolved(World world, in CombatHit hit)
     {
-        if (hit.VictimWasIncapacitated || !world.Characters.TryResolveNext(hit.Victim, out int slot)
-            || world.Characters.Cold(slot) is not { IsPlayer: false, Medical: { Unconscious: true, Dead: false } } who || who.RecordId != SaiyanNpcs.Vegeta) return;
-        if (world.Characters.TryResolveNext(hit.Attacker, out int by) && world.Characters.Cold(by) is { IsPlayer: true }) _beaten.Add(hit.Victim);
+        if (hit.VictimWasIncapacitated || Cold(world, hit.Victim) is not { Medical: { Unconscious: true, Dead: false } } victim || Cold(world, hit.Attacker) is not { } attacker) return;
+
+        if (IsVegeta(victim) && attacker.IsPlayer)
+        {
+            _beaten.Add(hit.Victim);
+            _fought[hit.Victim] = attacker.Faction;
+        }
+        else if (IsVegeta(attacker) && victim.IsPlayer) _fought[hit.Attacker] = victim.Faction;
     }
+
+    // Kenshi's squads stay enemies for hours after a fight: a duel ends when Vegeta stands and nobody fights him
+    void EndDuels(World world)
+    {
+        foreach (var (vegeta, player) in _fought.ToArray())
+        {
+            if (Cold(world, vegeta) is not { Medical: { Dead: false } medical } who || world.SystemOf<DialogueSystem>() is not { } dialogue)
+            {
+                _fought.Remove(vegeta);
+                continue;
+            }
+            if (who.InCombat && !medical.Unconscious) continue;
+            if (!medical.Unconscious) _fought.Remove(vegeta);
+
+            world.Characters.TryResolveNext(vegeta, out int slot);
+            for (int i = 0; i < world.Characters.HighWater; i++)
+            {
+                if (world.Characters.Cold(i) is not { IsPlayer: true } other || other.Faction != player) continue;
+                dialogue.Forgive(world, slot, world.Characters.IdOf(i));
+                dialogue.Forgive(world, i, vegeta);
+            }
+        }
+    }
+
+    static CharacterCold? Cold(World world, CharacterId id) => world.Characters.TryResolveNext(id, out int slot) ? world.Characters.Cold(slot) : null;
+
+    static bool IsVegeta(CharacterCold who) => !who.IsPlayer && who.RecordId == SaiyanNpcs.Vegeta;
 }

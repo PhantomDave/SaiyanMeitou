@@ -20,13 +20,13 @@ sealed record SaiyanBoss(string Key, string Name, float MartialArts, float Stren
 
     public static readonly SaiyanBoss[] All =
     [
-        new("broly", "Broly", MartialArts: 165, Strength: 60, Toughness: 100, DamageTaken: 0.12f, Form: 2, FormBonus: 0.5f, Unlocks: 4, X: -103968, Z: 6912,
+        new("broly", "Broly", MartialArts: 160, Strength: 35, Toughness: 100, DamageTaken: 0.07f, Form: 2, FormBonus: 0.5f, Unlocks: 4, X: -103968, Z: 6912,
             Hint: "There is something beyond this. I feel a huge power in Vain.",
             Greeting: "You smell like a Saiyan. The beasts here stopped fighting me long ago.",
             Accept: "Then fight me.", AcceptReply: "Good. Don't break too soon.",
             Refuse: "Not today.", RefuseReply: "Come back stronger. I will still be here.",
             Defeat: "So warm... that is not rage. What are you?"),
-        new("black", "Goku Black", MartialArts: 185, Strength: 80, Toughness: 100, DamageTaken: 0.1f, Form: 6, FormBonus: 1.5f, Unlocks: 5, X: 86688, Z: 115776,
+        new("black", "Goku Black", MartialArts: 175, Strength: 35, Toughness: 100, DamageTaken: 0.06f, Form: 6, FormBonus: 1.5f, Unlocks: 5, X: 86688, Z: 115776,
             Hint: "There is something beyond this. I feel a dark power in the Ashlands.",
             Greeting: "Look at this land. Mortals did this to it, and still you ask to be spared.",
             Accept: "I'm not asking.", AcceptReply: "Then let me show you a god's colour.",
@@ -196,7 +196,12 @@ sealed class BossSystem(IReadOnlyDictionary<string, SaiyanRace> races, StatusEff
             if (medical.Dead)
             {
                 if (ours) Beat(world, boss, hurt.By);
-                _returns[boss] = (int)world.GameHours + ReturnHours; // counts from when the body is gone
+                // without the tag the body no longer holds the place on the map
+                if (world.Platoons.FindByTag(SaiyanNpcSystem.ModId, SaiyanBoss.All[boss].SquadId) is { } squad && squad.SquadId == who.SquadId)
+                {
+                    squad.ModTags.Remove(SaiyanNpcSystem.ModId);
+                    _returns[boss] = (int)world.GameHours + ReturnHours;
+                }
                 Forget(id);
                 continue;
             }
