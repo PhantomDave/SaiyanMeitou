@@ -21,14 +21,12 @@ static class SaiyanHair
     // the aura
     public static Vector3 Glow(int form) => form switch { 4 => new(1f, 0.15f, 0.1f), 5 => new(0.1f, 0.5f, 1f), 6 => new(1f, 0.25f, 0.6f), _ => new(1f, 0.8f, 0.2f) };
 
-    // what a hairstyle becomes in a form. A God (4) keeps their own, Blue (5) and Rosé (6) have the shape of Super Saiyan
-    public static string? For(string? style, int form)
+    // what a hairstyle becomes in a form. God (4) has the family's shape in base, Blue (5) and Rosé (6) the one of Super Saiyan
+    public static string For(string? style, int form)
     {
-        if (form == 4) return style;
-        if (form > 4) form = 1;
         if (form == 3) return Id("ssj3");
-        string family = Families.FirstOrDefault(f => Id(f.ToLowerInvariant()) == style) ?? Families[0];
-        return Id($"{family.ToLowerInvariant()}_ssj{form}");
+        string family = (Families.FirstOrDefault(f => Id(f.ToLowerInvariant()) == style) ?? Families[0]).ToLowerInvariant();
+        return Id(form == 4 ? family : $"{family}_ssj{(form > 4 ? 1 : form)}");
     }
 
     public static void AddTo(ModDataContext c)

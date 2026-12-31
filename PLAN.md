@@ -308,9 +308,8 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 **God, Blue and the bosses.** Checked without a window on Meitou 0.59.2: both places, the talk, the fight, the forms, the unlocking, saving and loading at each step, and the return after someone else kills one. The keys and the pictures cannot be tried that way. Left to see and to judge:
 
 - [ ] `U` from the third form before beating Broly: "There is something beyond this. I feel a huge power in Vain." After it: Super Saiyan God. Then the same with Goku Black and Blue.
-- [ ] God has red hair of the character's own shape and a red aura, Blue the first form's shape in blue. Goku Black turns pink.
+- [ ] God has red hair in the family's own shape (Goku's for a bald Saiyan too) and a red aura, Blue the first form's shape in blue. Goku Black turns pink.
 - [ ] Broly has Broly's hair and Goku Black has Goku's, black and without a beard, before they transform.
-- [ ] The two fights with your own mods, skills and armour: hard but not endless. If not, change the numbers in `SaiyanBosses.cs`.
 - [ ] Crossbows and other shots do not make them too easy.
 - [ ] The fight goes on when you run, but they do not follow you across the map.
 - [ ] "Refuse", leave and come back: they speak again after some hours.

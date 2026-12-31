@@ -411,7 +411,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             {
                 var (hue, saturation, brightness) = SaiyanHair.Colour(form);
                 (body.Floats[Sliders[0]], body.Floats[Sliders[1]], body.Floats[Sliders[2]]) = (hue, saturation, brightness);
-                if (SaiyanHair.For(style, form) is { } changed) body.Strings[HairStyle] = changed;
+                body.Strings[HairStyle] = SaiyanHair.For(style, form);
                 CharacterRefresh.Refresh(data, who, CharacterRefreshKind.Look);
             }
             finally
