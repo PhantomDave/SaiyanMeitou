@@ -13,6 +13,7 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 {
 
     volatile SaiyanSystem? _system;
+    volatile Kamehameha? _kamehameha;
 
     // before Initialize, while the game data is read
     public void EditData(ModDataContext c) => SaiyanHair.AddTo(c);
@@ -51,6 +52,9 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         });
 
 
+        // only the wait between two Kamehamehas
+        var drained = c.AddStatusEffect(new StatusEffect("saiyan.meitou.drained", "Drained") { Tone = StatusEffectTone.Bad });
+
         void AddStep(string name, string label, int step, Binding key) => c.AddKeyAction(name, label, k =>
         {
             foreach (var id in k.Selected)
@@ -59,6 +63,12 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 
         AddStep("transform", "Saiyan Transformation: up", +1, Binding.Of(Key.U));
         AddStep("transform-down", "Saiyan Transformation: down", -1, Binding.Of(Key.U).With(KeyModifiers.Shift));
+
+        c.AddKeyAction("kamehameha", "Saiyan: Kamehameha at the mouse target", k =>
+        {
+            foreach (var id in k.Selected)
+                k.Enqueue(new KamehamehaCommand(id, k.Frame?.Hovered ?? CharacterId.None) { Tick = k.Tick });
+        }, Binding.Of(Key.G)); // a default the game already uses is dropped with only a line in log.txt: K is Put Down
 
 
 
@@ -85,6 +95,11 @@ public sealed class SaiyanMod : IMod, IModDataPhase
 
         foreach (var row in SaiyanStats.All) c.AddSkill(row);
 
-        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
+        var sounds = new ModSounds(c);
+        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, c.Population, sounds, c.Log), SystemAnchor.End);
+        c.AddSystem("kamehameha", _ => _kamehameha = new Kamehameha(_system!, drained, sounds, c.Carrier(1)), SystemAnchor.End);
+        var pose = new KamehamehaPose(id => _kamehameha?.Fired(id));
+        c.AddPoseModifier(pose);
+        c.AddFrame(frame => _kamehameha?.Draw(c, frame, pose));
     }
 }
