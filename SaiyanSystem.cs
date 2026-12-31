@@ -13,13 +13,14 @@ using Meitou.Simulation.Saving;
 namespace SaiyanMeitou;
 
 sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, StatusEffect pride, BossSystem bosses, PopulationData data,
-    Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver, ICharacterLoadedObserver, IRecruitObserver
+    ModSounds sounds, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver, ICharacterLoadedObserver, IRecruitObserver
 {
     // for testing, test.sh turns it on: every form open and permanent, no waiting for exhaustion or Zenkai
     public static readonly bool Debug = Environment.GetEnvironmentVariable("SAIYAN_DEBUG") == "1";
 
     volatile (CharacterId Id, int Form)[] _active = [];
     public IReadOnlyList<(CharacterId Id, int Form)> Active => _active;
+    public int FormOf(CharacterId id) => _active.FirstOrDefault(a => a.Id == id).Form;
 
     const string Mastery = "saiyan transformations";
     const string Kills = "saiyan kills", Knockouts = "saiyan knockouts"; // read them with KillsOf
@@ -40,6 +41,8 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     SaiyanRace? RaceOf(CharacterCold? who) =>
         who is { IsPlayer: true, Race: { } race } ? races.GetValueOrDefault(race.StringId) : null;
 
+    public bool IsSaiyan(World world, CharacterId id) => Saiyan(world, id) is not null;
+
     (CharacterCold Who, SaiyanRace Race)? Saiyan(World world, CharacterId id) =>
         world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { } who && RaceOf(who) is { } race ? (who, race) : null;
 
@@ -50,10 +53,10 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         world.SaveFields.SetInt(id, CharacterSaveRecord.Stats, key, value);
 
     // nobody speaks while dead or knocked out
-    static void Say(World world, CharacterId id, string text)
+    public static void Say(World world, CharacterId id, string text, float seconds = 0)
     {
         if (world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { Medical.Incapacitated: false })
-            world.SystemOf<DialogueSystem>()?.Say(world, id, text);
+            world.SystemOf<DialogueSystem>()?.Say(world, id, text, seconds);
     }
 
     public void Ready(World world, bool fromSave)
@@ -94,7 +97,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             if (command.Step > 0 && !MayRise(world, command.Who, race, next)) continue;
             ChangeForm(world, command.Who, form, next);
             if (next == 0) RestoreHair(command.Who, who);
-            play(command.Step > 0 ? "power-up.wav" : "power-down.wav", command.Who);
+            sounds.Play(world, command.Step > 0 ? "power-up.wav" : "power-down.wav", command.Who);
         }
     }
 
@@ -123,7 +126,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         if (form == 0 && _active.Any(a => a.Id == id)) return;
 
         ChangeForm(world, id, form, next);
-        play("power-up.wav", id);
+        sounds.Play(world, "power-up.wav", id);
     }
 
     // a rival is harder to hurt than anyone, and does not wait for the first wound to transform
@@ -237,7 +240,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
                 AddPoint(world, tuple.Id, Mastery);
                 SayProgress(world, tuple.Id, tuple.Form);
             }
-            play("power-down.wav", tuple.Id);
+            sounds.Play(world, "power-down.wav", tuple.Id);
             RestoreHair(tuple.Id, who);
         }
 
@@ -317,7 +320,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
     static int KillsOf(World world, CharacterId id) =>
         Get(world, id, Kills) + Get(world, id, Knockouts) / KnockoutsPerKill;
 
-    static int LevelOf(World world, CharacterId id) =>
+    public static int LevelOf(World world, CharacterId id) =>
         (KillsOf(world, id) + Get(world, id, Mastery)) / 10;
 
     void AddKill(World world, CharacterId id, SaiyanRace race, string key, bool wasDowned = false)

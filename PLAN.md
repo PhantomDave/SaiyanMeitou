@@ -74,9 +74,11 @@ Measured without a window on Meitou 0.60.0, one Saiyan against the boss, wins of
 | ---------------------------------------------------- | --------- | ---------- | --------------- | ------------------ |
 | Broly, Super Saiyan 3, bare-handed                   | 2/6       | 5/5        | 22-36 s         | 56                 |
 | Broly, Super Saiyan 3, with a Horse Chopper          |           | 3/5        | 64-96 s         | 37                 |
-| Goku Black (martial arts 190, toughness 30), God     | 1/6       | 6/6        | 22-30 s         | 74                 |
+| Goku Black, God, bare-handed                         | 2/4       | 3/3        | 22-26 s         | about 70           |
 
 Two Super Saiyan 3 against Goku Black win 5 of 5 with skills 100, in 16 to 18 seconds, and lose 6 of 6 with 85. With a weapon in hand the fight uses the weapon skill, so the forms' martial arts do not count. Judge a change by the damage of single blows too, not only by who wins. A boss already placed in a save keeps its old skills.
+
+The Kamehameha goes through the same damage taken: at 180 it takes about 3% of a part from Broly and Goku Black and 9% from Vegeta.
 
 Why these rules hold together:
 
@@ -96,6 +98,18 @@ Why these rules hold together:
 | Super Saiyan 2 after that, same way           | 12 h  | 6 h   | 2.4 h  |
 
 The first two rows are the minimum: about 20 and 24 transformations, each followed by 180 seconds of exhaustion, with the kills coming in evenly. The last two are closer to normal play. All rows assume that the kills keep up, and that is the open question: at 1x, a third of the time transformed means about 20 killing blows an hour by the same character. If you make fewer, the kills decide how long it takes, not the hours.
+
+**Kamehameha**, on `G`, all numbers still to confirm by playing:
+
+| Value          | Initial                                                                          |
+| -------------- | -------------------------------------------------------------------------------- |
+| Who            | transformed Saiyans of level 3                                                   |
+| Damage         | 80, 120, 180 by form; half to enemies within 4 metres of whoever is struck       |
+| Range, charge  | 60 metres, 2 seconds                                                             |
+| Cost           | 15 hunger and 60 seconds of "Drained"; refused below 150 hunger                  |
+| While casting  | from the key until the beam is gone they stand still, and neither attack nor defend |
+
+For comparison, an Eagle's Cross does 50 to 100 and a harpoon turret 75. It costs no time of the form, or a permanent form would shoot for free.
 
 ## Constraints
 
@@ -215,9 +229,22 @@ Meitou has no function to change hair colour. The look is built from the charact
 - `SaiyanFace.cs` holds the skin colour next to the brows of each of the ten heads, measured on their textures. The game shades the skin as texture x (1 - `SkinToneParameter`), and so does the mod. A head that is not in the list keeps its eyebrows.
 - Meitou checks the shader file as text: it may not hold the words `uniform`, `in`, `out` or `discard`, so avoid them in comments too. A shader that fails is left out with a line in `log.txt`, and the eyebrows stay.
 
+### Kamehameha
+
+- The shot is Meitou's own bolt (`CombatSystem.ModShot`, which needs `apiVersion` 10): walls, armour, crime and kills follow a crossbow's rules. The blast is one more bolt, straight down, for each enemy around, so it does too.
+- The beam is only drawn, between the hands and the bolt. At close range the bolt lands before any frame shows it, so the hit gives the end of the beam.
+- A default key that the game already uses is dropped with one line in `log.txt`. A key's label has 48 characters at most, or the mod does not start.
+- `ModFrame.Seconds` is the length of one frame, not the time: what fades on the screen needs its own clock.
+- The pose is `KamehamehaPose`: it turns the bones over whatever animation plays, for the picture only. The bolt still leaves from a point in front of the chest, while light and beam are drawn from the hands.
+- Meitou does not tell a system about a bolt that ends on a wall: it does not explode, and the Saiyan is let go 1.5 seconds after the shot.
+- Meitou blames a player's shooter through the attack order they were given. Ours has none, so the mod charges the assault with `CrimeSystem.Assault` and lowers the relations itself (`Blame`).
+- The Saiyan is held with `CharacterCold.ModHold`, which Meitou does not save: a load always sets them free. Casting drops the orders they had.
+
 ### Sounds
 
 16-bit PCM, 20 seconds at most. The repository and the Workshop page are public: use only sounds you made or whose licence allows it.
+
+Play them with `ModSounds.Play`, never with `PostSound` alone. Meitou's instant replay (Advanced settings, on by default) drops every mod's `.wav` in single player without a line in `log.txt`, in 0.57.0 and 0.59.2. The published 1.0.0 is affected: until an update, its players hear the sounds only with instant replay off.
 
 ## Checks in game
 
@@ -229,7 +256,7 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] Save and load halfway through: it resumes with the time left, then exhaustion follows.
 - [ ] Death while transformed: no exhaustion.
 - [ ] The aura stays on after deselecting, goes off when the transformation ends, and is absent after loading another game.
-- [ ] Both sounds play, get quieter from afar and follow the effects slider. Loading a save made while transformed does not repeat the first one.
+- [ ] Both sounds play with instant replay on, get quieter from afar and follow the effects slider. Loading a save made while transformed does not repeat the first one.
 
 **Kills**
 
@@ -311,6 +338,17 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 
 - [ ] The eyebrows go away in the third form and come back after it. If they stay, look for `brows.glsl` in `log.txt`. If the patch of skin is lighter or darker than the face, correct the colour in `SaiyanFace.cs`.
 - [ ] Look at the face by day, at night and in the portrait, and with a helmet on.
+
+**Kamehameha**, with `SAIYAN_DEBUG=0` for level, waiting and the refusal below 150 hunger: debug mode skips all three and lets you aim at anyone outside the squad
+
+- [ ] The hands are cupped at the right hip during the charge and out in front with the beam, for men and women, also in armour and with a backpack, and the arms come back down smoothly.
+- [ ] A group of enemies: those within 4 metres of the target are hurt too, and nobody else is.
+- [ ] Hunger goes down by 15, "Drained" shows for 60 seconds and stays after a load.
+- [ ] A hum climbs during the charge and stops with it, also after a knock-out and at 5x speed. The shot has its own sound.
+- [ ] `G` on Mu, the Greenlander: nothing at all.
+- [ ] Knocked out during the charge: no shot, no cost, and they move again once awake. Same after a load during the charge, and if the target dies meanwhile.
+- [ ] Shooting someone neutral with witnesses around: the assault is reported, their faction's relations go down and they fight back.
+- [ ] A kill raises "Kills".
 
 **Determinism**
 
