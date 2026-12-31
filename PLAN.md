@@ -63,19 +63,20 @@ A form of theirs always starts with its full 90 seconds, also when it follows an
 
 | Who        | Where    | Martial arts | Strength | Toughness | Damage taken | Fights as         |
 | ---------- | -------- | ------------ | -------- | --------- | ------------ | ----------------- |
-| Broly      | Vain     | 160          | 35       | 100       | 7%           | Super Saiyan 2    |
-| Goku Black | Ashlands | 175          | 35       | 100       | 6%           | Super Saiyan Rosé |
+| Broly      | Vain     | 170          | 5        | 25        | 1.5%         | Super Saiyan 2    |
+| Goku Black | Ashlands | 185          | 5        | 25        | 1.2%         | Super Saiyan Rosé |
 
-Martial arts decide who lands the blows: an unarmed block is 70%, plus 1.2 points for each point above the attacker and minus 1.5 for each below. So a boss must stay near the transformed value of the player, and what makes the fight long is the low strength and the little damage it takes. More strength ends the fight in seconds, for one side or the other.
+Martial arts decide who lands the blows: an unarmed block is 70%, plus 1.2 points for each point above the attacker and minus 1.5 for each below. So a boss must stay near the transformed value of the player. A bare-handed blow is worth (0.8 x toughness + strength + 10) x a factor that grows with martial arts, and single blows vary up to four times: with strength 35 and toughness 100 Broly took up to 98 of the 110 points of a chest in one blow, from someone with toughness 100. That is why both values are low and the damage taken is tiny.
 
-Measured without a window on Meitou 0.59.2, one bare-handed Super Saiyan 3 against the boss, wins of the player over fights:
+Measured without a window on Meitou 0.60.0, one Saiyan against the boss, wins of the player over fights:
 
-| Boss, with the values tried                           | Skills 90  | Skills 100  | Length     |
-|-------------------------------------------------------|------------|-------------|------------|
-| Broly, martial arts 165, strength 35, damage 7%       | 1/6        | 3/5         | 17-30 s    |
-| Goku Black, martial arts 178, strength 60, damage 10% | about 4/32 | 70% or more | about 10 s |
+| Fight                                                | Skills 90 | Skills 100 | Length with 100 | Hardest blow taken |
+| ---------------------------------------------------- | --------- | ---------- | --------------- | ------------------ |
+| Broly, Super Saiyan 3, bare-handed                   | 2/6       | 5/5        | 22-36 s         | 56                 |
+| Broly, Super Saiyan 3, with a Horse Chopper          |           | 3/5        | 64-96 s         | 37                 |
+| Goku Black (martial arts 190, toughness 30), God     | 1/6       | 6/6        | 22-30 s         | 74                 |
 
-Two Saiyans with skills 100 won every time, in 6 to 18 seconds. The values in the code are a little softer and make Goku Black last longer: they are not measured yet. Always test bare-handed: with a weapon in hand the fight uses the weapon skill, and the forms' martial arts do not count.
+Two Super Saiyan 3 against Goku Black win 5 of 5 with skills 100, in 16 to 18 seconds, and lose 6 of 6 with 85. With a weapon in hand the fight uses the weapon skill, so the forms' martial arts do not count. Judge a change by the damage of single blows too, not only by who wins. A boss already placed in a save keeps its old skills.
 
 Why these rules hold together:
 
@@ -282,7 +283,6 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] `U` from the third form before beating Broly: "There is something beyond this. I feel a huge power in Vain." After it: Super Saiyan God. Then the same with Goku Black and Blue.
 - [ ] God has red hair of the character's own shape and a red aura, Blue the first form's shape in blue. Goku Black turns pink.
 - [ ] Broly has Broly's hair and Goku Black has Goku's, black and without a beard, before they transform.
-- [ ] Broly wears trousers and boots, Goku Black also a shirt. Compiled, not seen in the game yet.
 - [ ] The two fights with your own mods, skills and armour: hard but not endless. If not, change the numbers in `SaiyanBosses.cs`.
 - [ ] Crossbows and other shots do not make them too easy.
 - [ ] The fight goes on when you run, but they do not follow you across the map.

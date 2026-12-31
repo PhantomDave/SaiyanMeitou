@@ -10,7 +10,8 @@ using Meitou.Simulation.Population;
 namespace SaiyanMeitou;
 
 // An enemy placed on the map: beating it opens one form for the whole squad. Strength and martial arts are the ones in the fight, transformed:
-// martial arts decide who lands the blows, a low strength and damage taken make the duel last.
+// martial arts decide who lands the blows. Strength and toughness are low because they set the damage of a blow: with 35 and 100 one blow took 98 of the
+// 110 points of a chest. Damage taken makes up for it.
 sealed record SaiyanBoss(string Key, string Name, float MartialArts, float Strength, float Toughness, float DamageTaken, int Form, float FormBonus,
     int Unlocks, float X, float Z, string[] Clothes, string Hint, string Greeting, string Accept, string AcceptReply, string Refuse, string RefuseReply, string Defeat)
 {
@@ -20,13 +21,13 @@ sealed record SaiyanBoss(string Key, string Name, float MartialArts, float Stren
 
     public static readonly SaiyanBoss[] All =
     [
-        new("broly", "Broly", MartialArts: 160, Strength: 35, Toughness: 100, DamageTaken: 0.07f, Form: 2, FormBonus: 0.5f, Unlocks: 4, X: -103968, Z: 6912, Clothes: [SaiyanNpcs.Trousers, SaiyanNpcs.Boots],
+        new("broly", "Broly", MartialArts: 170, Strength: 5, Toughness: 25, DamageTaken: 0.015f, Form: 2, FormBonus: 0.5f, Unlocks: 4, X: -103968, Z: 6912, Clothes: [SaiyanNpcs.Trousers, SaiyanNpcs.Boots],
             Hint: "There is something beyond this. I feel a huge power in Vain.",
             Greeting: "You smell like a Saiyan. The beasts here stopped fighting me long ago.",
-            Accept: "Then fight me.", AcceptReply: "Good. Don't break too soon.",
+            Accept: "Then fight me.", AcceptReply: "Good. Drop the blade, only your fists can reach me.",
             Refuse: "Not today.", RefuseReply: "Come back stronger. I will still be here.",
             Defeat: "So warm... that is not rage. What are you?"),
-        new("black", "Goku Black", MartialArts: 175, Strength: 35, Toughness: 100, DamageTaken: 0.06f, Form: 6, FormBonus: 1.5f, Unlocks: 5, X: 86688, Z: 115776, Clothes: [SaiyanNpcs.Shirt, SaiyanNpcs.Trousers, SaiyanNpcs.Boots],
+        new("black", "Goku Black", MartialArts: 185, Strength: 5, Toughness: 25, DamageTaken: 0.012f, Form: 6, FormBonus: 1.5f, Unlocks: 5, X: 86688, Z: 115776, Clothes: [SaiyanNpcs.Shirt, SaiyanNpcs.Trousers, SaiyanNpcs.Boots],
             Hint: "There is something beyond this. I feel a dark power in the Ashlands.",
             Greeting: "Look at this land. Mortals did this to it, and still you ask to be spared.",
             Accept: "I'm not asking.", AcceptReply: "Then let me show you a god's colour.",
