@@ -1,8 +1,6 @@
 # Saiyan transformation for Meitou: plan
 
-Versions 0.1.0 to 1.0.0 are done: the transformation up to Super Saiyan 3, unlocking by kills, levels, permanent forms, Zenkai and its rows, pure and hybrid values, sounds, golden hair and the hairstyles. The steps that built them are in the git history of this file.
-
-1.1 adds the Saiyans of the world: roaming squads that transform, and Vegeta. It also adds Super Saiyan God and Blue, each opened by beating a boss on the map.
+Versions 0.1.0 to 1.1.0 are done: the transformation up to Super Saiyan 3, unlocking by kills, levels, permanent forms, Zenkai and its rows, pure and hybrid values, sounds, golden hair, the hairstyles, the Saiyans of the world with Vegeta, Super Saiyan God and Blue with their bosses, and the Kamehameha. The steps that built them are in the git history of this file.
 
 What is left: the [checks in game](#checks-in-game) that nobody has ticked yet. What they turn up goes into a patch release.
 
@@ -244,7 +242,7 @@ Meitou has no function to change hair colour. The look is built from the charact
 
 16-bit PCM, 20 seconds at most. The repository and the Workshop page are public: use only sounds you made or whose licence allows it.
 
-Play them with `ModSounds.Play`, never with `PostSound` alone. Meitou's instant replay (Advanced settings, on by default) drops every mod's `.wav` in single player without a line in `log.txt`, in 0.57.0 and 0.59.2. The published 1.0.0 is affected: until an update, its players hear the sounds only with instant replay off.
+Play them with `ModSounds.Play`, never with `PostSound` alone. Meitou's instant replay (Advanced settings, on by default) drops every mod's `.wav` in single player without a line in `log.txt`, in 0.57.0 and 0.59.2. 1.0.0 is affected, 1.1.0 is not.
 
 ## Checks in game
 
