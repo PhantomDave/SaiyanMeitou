@@ -12,7 +12,7 @@ namespace SaiyanMeitou;
 // An enemy placed on the map: beating it opens one form for the whole squad. Strength and martial arts are the ones in the fight, transformed:
 // martial arts decide who lands the blows, a low strength and damage taken make the duel last.
 sealed record SaiyanBoss(string Key, string Name, float MartialArts, float Strength, float Toughness, float DamageTaken, int Form, float FormBonus,
-    int Unlocks, float X, float Z, string Hint, string Greeting, string Accept, string AcceptReply, string Refuse, string RefuseReply, string Defeat)
+    int Unlocks, float X, float Z, string[] Clothes, string Hint, string Greeting, string Accept, string AcceptReply, string Refuse, string RefuseReply, string Defeat)
 {
     // in players' saves: do not change them
     public string RecordId => $"boss_{Key}-SaiyanMeitou.mod";
@@ -20,13 +20,13 @@ sealed record SaiyanBoss(string Key, string Name, float MartialArts, float Stren
 
     public static readonly SaiyanBoss[] All =
     [
-        new("broly", "Broly", MartialArts: 160, Strength: 35, Toughness: 100, DamageTaken: 0.07f, Form: 2, FormBonus: 0.5f, Unlocks: 4, X: -103968, Z: 6912,
+        new("broly", "Broly", MartialArts: 160, Strength: 35, Toughness: 100, DamageTaken: 0.07f, Form: 2, FormBonus: 0.5f, Unlocks: 4, X: -103968, Z: 6912, Clothes: [SaiyanNpcs.Trousers, SaiyanNpcs.Boots],
             Hint: "There is something beyond this. I feel a huge power in Vain.",
             Greeting: "You smell like a Saiyan. The beasts here stopped fighting me long ago.",
             Accept: "Then fight me.", AcceptReply: "Good. Don't break too soon.",
             Refuse: "Not today.", RefuseReply: "Come back stronger. I will still be here.",
             Defeat: "So warm... that is not rage. What are you?"),
-        new("black", "Goku Black", MartialArts: 175, Strength: 35, Toughness: 100, DamageTaken: 0.06f, Form: 6, FormBonus: 1.5f, Unlocks: 5, X: 86688, Z: 115776,
+        new("black", "Goku Black", MartialArts: 175, Strength: 35, Toughness: 100, DamageTaken: 0.06f, Form: 6, FormBonus: 1.5f, Unlocks: 5, X: 86688, Z: 115776, Clothes: [SaiyanNpcs.Shirt, SaiyanNpcs.Trousers, SaiyanNpcs.Boots],
             Hint: "There is something beyond this. I feel a dark power in the Ashlands.",
             Greeting: "Look at this land. Mortals did this to it, and still you ask to be spared.",
             Accept: "I'm not asking.", AcceptReply: "Then let me show you a god's colour.",
@@ -90,6 +90,7 @@ sealed record SaiyanBoss(string Key, string Name, float MartialArts, float Stren
         who.Ints["stats randomise"] = 0;
         who.References["race"] = [Ref(Pure, 100)];
         who.References["stats"] = [Ref(stats.StringId)];
+        who.References["clothing"] = [.. Clothes.Select(item => new FcsReference(item, 1, 100, 0))];
         who.References["dialogue package"] = [Ref(Id($"boss_{Key}_dialogue"))];
 
         var squad = c.Add(SquadId, FcsRecordType.SquadTemplate, Name);

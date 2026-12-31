@@ -2,7 +2,7 @@
 
 Versions 0.1.0 to 1.0.0 are done: the transformation up to Super Saiyan 3, unlocking by kills, levels, permanent forms, Zenkai and its rows, pure and hybrid values, sounds, golden hair and the hairstyles. The steps that built them are in the git history of this file.
 
-1.1 adds the Saiyans of the world: roaming squads that transform, and Vegeta.
+1.1 adds the Saiyans of the world: roaming squads that transform, and Vegeta. It also adds Super Saiyan God and Blue, each opened by beating a boss on the map.
 
 What is left: the [checks in game](#checks-in-game) that nobody has ticked yet. What they turn up goes into a patch release.
 
@@ -23,6 +23,17 @@ The kills and hours for permanent forms are agreed. Everything else in these tab
 | Lasts                    | 90 s, +60 s for each level        | 90 s, +60 s for each level past 5 | 90 s, +60 s for each level past 15 |
 | Lasts at most            | 600 s (level 9)                   | 600 s (level 14)                  | 600 s (level 24)                   |
 | Permanent with           | 120 kills **and** 2 h in the form | 300 kills **and** 4 h in the form | 600 kills **and** 6 h in the form  |
+
+| Value                    | Super Saiyan God                   | Super Saiyan Blue                   |
+| ------------------------ | ---------------------------------- | ----------------------------------- |
+| Strength, martial arts   | +125%                              | +150%                               |
+| Run speed                | +25%                               | +25%                                |
+| Hunger while transformed | x3                                 | x5                                  |
+| Unlocked by              | beating Broly, in Vain             | beating Goku Black, in the Ashlands |
+| Lasts                    | 90 s, +60 s for each level past 20 | 90 s, +60 s for each level past 25  |
+| Permanent with           | 1000 kills **and** 8 h in the form | 1500 kills **and** 10 h in the form |
+
+God asks for less food than the third form, so it is the one to live in. A form that a boss holds has no level to reach, and it opens for every Saiyan of the squad.
 
 The bonus of the third form continues the doubling, and its requirements continue the series of the other two. Super Saiyan 2 reaches its longest duration at level 14, so level 15 opens the next form just after.
 
@@ -47,6 +58,17 @@ The bonus of the third form continues the doubling, and its requirements continu
 | Vegeta               | 85     | the same, then Super Saiyan 2 at half health      |
 
 A form of theirs always starts with its full 90 seconds, also when it follows another one, then 180 seconds of exhaustion. It never becomes permanent, and they have no kills, level or Zenkai. "Half health" looks at the worst vital part. Each kind of squad is about one roaming squad in twenty of its regions. Vegeta joins with 50 kills, which is level 5: Super Saiyan 2 is open and nothing is permanent.
+
+**The bosses.** The values are the ones in the fight, transformed:
+
+| Who        | Where    | Martial arts | Strength | Toughness | Damage taken | Fights as         |
+| ---------- | -------- | ------------ | -------- | --------- | ------------ | ----------------- |
+| Broly      | Vain     | 160          | 35       | 100       | 7%           | Super Saiyan 2    |
+| Goku Black | Ashlands | 175          | 35       | 100       | 6%           | Super Saiyan Rosé |
+
+Martial arts decide who lands the blows: an unarmed block is 70%, plus 1.2 points for each point above the attacker and minus 1.5 for each below. So a boss must stay near the transformed value of the player, and what makes the fight long is the low strength and the little damage it takes. More strength ends the fight in seconds, for one side or the other.
+
+@@BALANCE@@
 
 Why these rules hold together:
 
@@ -101,7 +123,7 @@ What the code does not say by itself:
 
 ### Ids that must never change
 
-They are in players' saves or settings: the ids of the records in `SaiyanNpcs` and `SaiyanHair`, the status effect ids, the ids of the rows in `SaiyanStats`, the keys passed to `SaveFields`, the tag keys `saiyan.meitou` and `saiyan.meitou.beaten`, and the action names `transform` and `transform-down`.
+They are in players' saves or settings: the ids of the records in `SaiyanNpcs`, `SaiyanBoss` and `SaiyanHair`, the `Key` of each boss, the status effect ids, the ids of the rows in `SaiyanStats`, the keys passed to `SaveFields`, the tag keys `saiyan.meitou` and `saiyan.meitou.beaten`, and the action names `transform` and `transform-down`.
 
 ### Forms
 
@@ -155,6 +177,16 @@ They are in players' saves or settings: the ids of the records in `SaiyanNpcs` a
 MeitouClient --no-gpu --low-end --mods-cfg test-mods.cfg --load <save> --control-port 48100
 # then, on the port, one line each: "1 help", "2 spawn-at <x> <z> npc_elite_captain-SaiyanMeitou.mod --aggro", "3 world --near <x> <z>"
 ```
+
+### Bosses
+
+- `SaiyanBosses.cs` holds their numbers, texts, records and what beating them opens. They use the same `Rises`, `Hair` and `Place` as the other Saiyans, but their form never runs out.
+- They are not `unique`: Kenshi never brings back a unique character that died, and someone else could kill it. One killed by others is back after 72 game hours. The place on the map is held by the tag on its platoon, so a dead boss loses the tag.
+- A boss counts as beaten when the player's side hurt it in the 5 minutes before the fall. It says its last line and dies 5 seconds later, because with that toughness it would get up again.
+- "Legendary body", the effect that cuts the damage they take, is given for one hour at a time, so it leaves a boss who is recruited with another mod.
+- Rosé is the last form in the list and only Goku Black has it: `Goals` has no row for it, and the keys stop at the last goal.
+- They talk when they see the player, so one that faces the other way says nothing yet.
+- Off screen characters appear some real seconds after you arrive, also when the game runs fast.
 
 ### Hair
 
@@ -237,6 +269,16 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] Vegeta has his own hair and stands on open ground.
 - [ ] A Super Saiyan with good skills beats Vegeta, a beginner does not. If not, change his 85 in `SaiyanNpcs.cs`.
 - [ ] You meet Saiyan squads now and then, not at every step. If not, change the weights of `Roam`.
+
+**God, Blue and the bosses.** Checked without a window on Meitou 0.59.2: both places, the talk, the fight, the forms, the unlocking, saving and loading at each step, and the return after someone else kills one. The keys and the pictures cannot be tried that way. Left to see and to judge:
+
+- [ ] `U` from the third form before beating Broly: "There is something beyond this. I feel a huge power in Vain." After it: Super Saiyan God. Then the same with Goku Black and Blue.
+- [ ] God has red hair of the character's own shape and a red aura, Blue the first form's shape in blue. Goku Black turns pink.
+- [ ] Broly has Broly's hair and Goku Black has Goku's, black and without a beard, before they transform.
+- [ ] The two fights with your own mods, skills and armour: hard but not endless. If not, change the numbers in `SaiyanBosses.cs`.
+- [ ] Crossbows and other shots do not make them too easy.
+- [ ] The fight goes on when you run, but they do not follow you across the map.
+- [ ] "Refuse", leave and come back: they speak again after some hours.
 
 **Golden hair**
 

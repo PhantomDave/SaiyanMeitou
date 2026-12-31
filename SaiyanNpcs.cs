@@ -50,8 +50,8 @@ static class SaiyanNpcs
     public const int Stranger = 0, Challenger = 1, Winner = 2, SuperWinner = 3;
 
     const string Pure = "1535099-Saiyan Race.mod";
-    const string Sandals = "557-gamedata.base", Boots = "549-gamedata.base", Trousers = "2305-clothes_v1.mod",
-        Shirt = "2214-gamedata.base", ChestPlate = "2156-gamedata.base";
+    const string Sandals = "557-gamedata.base", ChestPlate = "2156-gamedata.base";
+    public const string Boots = "549-gamedata.base", Trousers = "2305-clothes_v1.mod", Shirt = "2214-gamedata.base";
     const string AttackEnemies = "197-gamedata.base", ProtectAllies = "957-gamedata.base", Medic = "1360-gamedata.base", ShortPatrol = "2672-gamedata.base";
 
     static FcsReference Ref(string id, int a = 0, int b = 0) => new(id, a, b, 0);
