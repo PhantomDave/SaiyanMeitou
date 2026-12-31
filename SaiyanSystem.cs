@@ -12,7 +12,7 @@ using Meitou.Simulation.Saving;
 
 namespace SaiyanMeitou;
 
-sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, BossSystem bosses, PopulationData data,
+sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOnlyList<StatusEffect> forms, StatusEffect tired, StatusEffect pride, BossSystem bosses, PopulationData data,
     Action<string, CharacterId> play, Action<string> log) : IWorldReady, ICharacterDeathObserver, ICombatHitObserver, ICharacterLoadedObserver, IRecruitObserver
 {
     // for testing, test.sh turns it on: every form open and permanent, no waiting for exhaustion or Zenkai
@@ -111,7 +111,7 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
             _active = [.. _active, (id, form)];
     }
 
-    // an enemy that was just wounded, or a boss in a fight: it goes to the form its health asks for
+    // an enemy that was just wounded, or Vegeta or a boss in a fight: it goes to the form its health asks for
     void RiseNpc(World world, CharacterId id)
     {
         if (!world.Characters.TryResolveNext(id, out int slot)) return;
@@ -126,6 +126,19 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
         play("power-up.wav", id);
     }
 
+    // a rival is harder to hurt than anyone, and does not wait for the first wound to transform
+    void RouseVegeta(World world)
+    {
+        for (int i = 0; i < world.Characters.HighWater; i++)
+        {
+            if (world.Characters.Cold(i) is not { IsPlayer: false, Medical.Dead: false } who || who.RecordId != SaiyanNpcs.Vegeta) continue;
+
+            CharacterId id = world.Characters.IdOf(i);
+            if (pride.On(world, id) is null) pride.Apply(world, id, double.PositiveInfinity);
+            if (who.InCombat) RiseNpc(world, id);
+        }
+    }
+
     public void SlowWorld(World world)
     {
         foreach (var id in _loaded) KeepForm(world, id);
@@ -133,9 +146,12 @@ sealed class SaiyanSystem(IReadOnlyDictionary<string, SaiyanRace> races, IReadOn
 
         foreach (var id in _wounds.Select(w => w.Victim).Concat(bosses.Fighting).Distinct()) RiseNpc(world, id);
 
+        if (world.Tick % 10 == 0) RouseVegeta(world);
+
         foreach (var (id, vegeta) in _recruits)
         {
             if (vegeta) Set(world, id, Kills, Math.Max(VegetaKills, Get(world, id, Kills)));
+            pride.Remove(world, id);
             // Goku Black, recruited with another mod: his form is not one of the player's
             if (forms[^1].On(world, id) is null) continue;
             forms[^1].Remove(world, id);

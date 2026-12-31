@@ -55,9 +55,9 @@ The bonus of the third form continues the doubling, and its requirements continu
 | Saiyan Captain       | 55     | Super Saiyan when wounded                         |
 | Saiyan Elite         | 70     | Super Saiyan when wounded                         |
 | Saiyan Elite Captain | 75     | the same, then Super Saiyan 2 at half health      |
-| Vegeta               | 85     | the same, then Super Saiyan 2 at half health      |
+| Vegeta               | 85     | as soon as he fights, then Super Saiyan 2 at half health |
 
-A form of theirs always starts with its full 90 seconds, also when it follows another one, then 180 seconds of exhaustion. It never becomes permanent, and they have no kills, level or Zenkai. "Half health" looks at the worst vital part. Each kind of squad is about one roaming squad in twenty of its regions. Vegeta joins with 50 kills, which is level 5: Super Saiyan 2 is open and nothing is permanent.
+A form of theirs always starts with its full 90 seconds, also when it follows another one, then 180 seconds of exhaustion. It never becomes permanent, and they have no kills, level or Zenkai. "Half health" looks at the worst vital part. Each kind of squad is about one roaming squad in twenty of its regions. Vegeta also takes a quarter of the damage until he joins ("Saiyan Pride"): without it a Super Saiyan 3 with every skill at 100 kills him with one bare-handed punch, 205 points on a chest of 110. Vegeta joins with 50 kills, which is level 5: Super Saiyan 2 is open and nothing is permanent.
 
 **The bosses.** The values are the ones in the fight, transformed:
 
@@ -68,7 +68,14 @@ A form of theirs always starts with its full 90 seconds, also when it follows an
 
 Martial arts decide who lands the blows: an unarmed block is 70%, plus 1.2 points for each point above the attacker and minus 1.5 for each below. So a boss must stay near the transformed value of the player, and what makes the fight long is the low strength and the little damage it takes. More strength ends the fight in seconds, for one side or the other.
 
-@@BALANCE@@
+Measured without a window on Meitou 0.59.2, one bare-handed Super Saiyan 3 against the boss, wins of the player over fights:
+
+| Boss, with the values tried                           | Skills 90  | Skills 100  | Length     |
+|-------------------------------------------------------|------------|-------------|------------|
+| Broly, martial arts 165, strength 35, damage 7%       | 1/6        | 3/5         | 17-30 s    |
+| Goku Black, martial arts 178, strength 60, damage 10% | about 4/32 | 70% or more | about 10 s |
+
+Two Saiyans with skills 100 won every time, in 6 to 18 seconds. The values in the code are a little softer and make Goku Black last longer: they are not measured yet. Always test bare-handed: with a weapon in hand the fight uses the weapon skill, and the forms' martial arts do not count.
 
 Why these rules hold together:
 
@@ -267,7 +274,8 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] A wounded captain gets golden hair, the aura and the sound, and loses them at the end.
 - [ ] Walk far away from a transformed enemy and come back: still golden, with less time left.
 - [ ] Vegeta has his own hair and stands on open ground.
-- [ ] A Super Saiyan with good skills beats Vegeta, a beginner does not. If not, change his 85 in `SaiyanNpcs.cs`.
+- [ ] A Super Saiyan with good skills beats Vegeta, a beginner does not. If not, change his 85 in `SaiyanNpcs.cs` or the 0.25 of "Saiyan Pride" in `SaiyanMod.cs`.
+- [ ] Vegeta holds out for a while against a Super Saiyan 3 who fights bare-handed, and is not killed by one blow. Compiled, not measured in the game yet.
 - [ ] You meet Saiyan squads now and then, not at every step. If not, change the weights of `Roam`.
 
 **God, Blue and the bosses.** Checked without a window on Meitou 0.59.2: both places, the talk, the fight, the forms, the unlocking, saving and loading at each step, and the return after someone else kills one. The keys and the pictures cannot be tried that way. Left to see and to judge:
@@ -275,6 +283,7 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] `U` from the third form before beating Broly: "There is something beyond this. I feel a huge power in Vain." After it: Super Saiyan God. Then the same with Goku Black and Blue.
 - [ ] God has red hair of the character's own shape and a red aura, Blue the first form's shape in blue. Goku Black turns pink.
 - [ ] Broly has Broly's hair and Goku Black has Goku's, black and without a beard, before they transform.
+- [ ] Broly wears trousers and boots, Goku Black also a shirt. Compiled, not seen in the game yet.
 - [ ] The two fights with your own mods, skills and armour: hard but not endless. If not, change the numbers in `SaiyanBosses.cs`.
 - [ ] Crossbows and other shots do not make them too easy.
 - [ ] The fight goes on when you run, but they do not follow you across the map.

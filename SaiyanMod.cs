@@ -58,6 +58,12 @@ public sealed class SaiyanMod : IMod, IModDataPhase
             Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.HungerRate), ModifierOp.Multiply, 2f)],
         });
 
+        // a Super Saiyan 3 with every skill at 100 takes 205 of the 110 points of a chest in one punch
+        var pride = c.AddStatusEffect(new StatusEffect("saiyan.meitou.pride", "Saiyan Pride")
+        {
+            Tone = StatusEffectTone.Good,
+            Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.DamageTaken), ModifierOp.Multiply, 0.25f)],
+        });
 
         // what makes each boss last against a transformed squad
         StatusEffect[] guard = [.. SaiyanBoss.All.Select(b => c.AddStatusEffect(new StatusEffect($"saiyan.meitou.boss.{b.Key}", "Legendary body")
@@ -105,6 +111,6 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         BossSystem? bosses = null;
         c.AddSystem("saiyan npcs", _ => new SaiyanNpcSystem(c.Population), SystemAnchor.End);
         c.AddSystem("saiyan bosses", _ => bosses = new BossSystem(races, guard, c.Population, c.Log), SystemAnchor.End);
-        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, bosses!, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
+        c.AddSystem("saiyan", _ => _system = new SaiyanSystem(races, forms, tired, pride, bosses!, c.Population, (sound, id) => c.PostSound(sound, id), c.Log), SystemAnchor.End);
     }
 }
