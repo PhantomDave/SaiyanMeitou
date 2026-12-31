@@ -43,7 +43,7 @@ The bonus of the third form continues the doubling, and its requirements continu
 | Saiyan Warrior       | 40     | never                                             |
 | Saiyan Captain       | 55     | Super Saiyan when wounded                         |
 | Saiyan Elite         | 70     | Super Saiyan when wounded                         |
-| Saiyan Elite Captain | 75     | as soon as he fights, then Super Saiyan 2 at half health |
+| Saiyan Elite Captain | 75     | the same, then Super Saiyan 2 at half health      |
 | Vegeta               | 85     | as soon as he fights, then Super Saiyan 2 at half health |
 
 A form of theirs always starts with its full 90 seconds, also when it follows another one, then 180 seconds of exhaustion. It never becomes permanent, and they have no kills, level or Zenkai. "Half health" looks at the worst vital part. Each kind of squad is about one roaming squad in twenty of its regions. Vegeta also takes a quarter of the damage until he joins ("Saiyan Pride"): without it a Super Saiyan 3 with every skill at 100 kills him with one bare-handed punch, 205 points on a chest of 110. Vegeta joins with 50 kills, which is level 5: Super Saiyan 2 is open and nothing is permanent.
