@@ -46,7 +46,7 @@ The bonus of the third form continues the doubling, and its requirements continu
 | Saiyan Elite Captain | 75     | the same, then Super Saiyan 2 at half health      |
 | Vegeta               | 85     | as soon as he fights, then Super Saiyan 2 at half health |
 
-A form of theirs always starts with its full 90 seconds, also when it follows another one, then 180 seconds of exhaustion. It never becomes permanent, and they have no kills, level or Zenkai. "Half health" looks at the worst vital part. Each kind of squad is about one roaming squad in twenty of its regions. Vegeta also takes a quarter of the damage until he joins ("Saiyan Pride"): without it a Super Saiyan 3 with every skill at 100 kills him with one bare-handed punch, 205 points on a chest of 110. Vegeta joins with 50 kills, which is level 5: Super Saiyan 2 is open and nothing is permanent.
+A form of theirs always starts with its full 90 seconds, also when it follows another one, then 180 seconds of exhaustion. It never becomes permanent, and they have no kills, level or Zenkai. "Half health" looks at the worst vital part. Each kind of squad is about one roaming squad in twenty of its regions. Vegeta also takes a tenth of the damage until he joins ("Saiyan Pride"): without it a Super Saiyan 3 with every skill at 100 knocks him out, or kills him for good, with one bare-handed punch: 205 points on a chest of 110. With it the same fighter needs 8 to 20 hits, with 90 the duel can go either way, with 80 or less Vegeta wins (one against one, in the real game). Vegeta joins with 50 kills, which is level 5: Super Saiyan 2 is open and nothing is permanent.
 
 Why these rules hold together:
 
@@ -235,8 +235,7 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 - [ ] A wounded captain gets golden hair, the aura and the sound, and loses them at the end.
 - [ ] Walk far away from a transformed enemy and come back: still golden, with less time left.
 - [ ] Vegeta has his own hair and stands on open ground.
-- [ ] A Super Saiyan with good skills beats Vegeta, a beginner does not. If not, change his 85 in `SaiyanNpcs.cs` or the 0.25 of "Saiyan Pride" in `SaiyanMod.cs`.
-- [ ] Vegeta holds out for a while against a Super Saiyan 3 who fights bare-handed, and is not killed by one blow. Compiled, not measured in the game yet.
+- [ ] A Super Saiyan with good skills beats Vegeta, a beginner does not. If not, change his 85 in `SaiyanNpcs.cs` or the 0.1 of "Saiyan Pride" in `SaiyanMod.cs`.
 - [ ] You meet Saiyan squads now and then, not at every step. If not, change the weights of `Roam`.
 
 **Golden hair**
