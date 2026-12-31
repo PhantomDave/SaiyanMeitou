@@ -62,7 +62,7 @@ public sealed class SaiyanMod : IMod, IModDataPhase
         var pride = c.AddStatusEffect(new StatusEffect("saiyan.meitou.pride", "Saiyan Pride")
         {
             Tone = StatusEffectTone.Good,
-            Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.DamageTaken), ModifierOp.Multiply, 0.25f)],
+            Terms = [new StatusEffectTerm(ModifierTarget.Of(BodyNumber.DamageTaken), ModifierOp.Multiply, 0.1f)],
         });
 
         // what makes each boss last against a transformed squad
