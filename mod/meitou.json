@@ -1,6 +1,6 @@
 {
   "id": "saiyan.meitou",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "apiVersion": 10,
   "gameVersion": ">=0.57.0",
   "assemblies": ["SaiyanMeitou.dll"],
