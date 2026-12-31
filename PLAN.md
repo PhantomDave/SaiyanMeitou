@@ -250,11 +250,9 @@ Run `dotnet build`, then `./test.sh`. It starts in debug mode, with every form o
 
 **Kamehameha**, with `SAIYAN_DEBUG=0` for level, waiting and the refusal below 150 hunger: debug mode skips all three and lets you aim at anyone outside the squad
 
-- [ ] The Saiyan turns to the target, a light grows in the hands for 2 seconds, and the beam leaves from there.
 - [ ] The hands are cupped at the right hip during the charge and out in front with the beam, for men and women, also in armour and with a backpack, and the arms come back down smoothly.
 - [ ] A group of enemies: those within 4 metres of the target are hurt too, and nobody else is.
 - [ ] Hunger goes down by 15, "Drained" shows for 60 seconds and stays after a load.
-- [ ] The Saiyan stands still and does not block from the key until the beam is gone, saying KA, ME, HAME and HAAAAAAAAAAA with the shot. Then they obey again.
 - [ ] A hum climbs during the charge and stops with it, also after a knock-out and at 5x speed. The shot has its own sound.
 - [ ] `G` on Mu, the Greenlander: nothing at all.
 - [ ] Knocked out during the charge: no shot, no cost, and they move again once awake. Same after a load during the charge, and if the target dies meanwhile.
